@@ -1,5 +1,6 @@
 -- Optional demo records; run after 01_schema.sql. Does not overwrite existing rows.
 USE khanh_hoa_football_mvc;
+SET NAMES utf8mb4;
 START TRANSACTION;
 INSERT INTO competitions(name,organizer,description)
 SELECT 'Giải bóng đá tỉnh Khánh Hòa','Ban tổ chức giải bóng đá tỉnh Khánh Hòa','Dữ liệu minh họa dùng để phát triển'
