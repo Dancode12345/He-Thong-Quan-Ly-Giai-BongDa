@@ -14,11 +14,21 @@ public final class Database {
         String url = setting("FOOTBALL_DB_URL");
         String user = setting("FOOTBALL_DB_USER");
         String password = setting("FOOTBALL_DB_PASSWORD");
-        if (url == null || !url.startsWith("jdbc:mysql:") || user == null || user.isBlank() || password == null || password.isBlank()) {
+        if (url == null || !url.startsWith("jdbc:sqlserver://") || user == null || user.isBlank() || password == null || password.isBlank()) {
             throw new SQLException("Configure FOOTBALL_DB_URL, FOOTBALL_DB_USER and FOOTBALL_DB_PASSWORD.");
         }
-        try { Class.forName("com.mysql.cj.jdbc.Driver"); }
-        catch (ClassNotFoundException e) { throw new SQLException("MySQL Connector/J is missing.", e); }
-        return DriverManager.getConnection(url, user, password);
+        try { Class.forName("com.microsoft.sqlserver.jdbc.SQLServerDriver"); }
+        catch (ClassNotFoundException e) { throw new SQLException("Microsoft JDBC Driver is missing.", e); }
+        Connection connection = DriverManager.getConnection(url, user, password);
+        try (java.sql.Statement statement = connection.createStatement()) {
+            if (!"QL_GIAIBONGDA_KHANHHOA".equalsIgnoreCase(connection.getCatalog())) {
+                throw new SQLException("Select QL_GIAIBONGDA_KHANHHOA in databaseName.");
+            }
+            statement.execute("SET ARITHABORT ON; SET ANSI_WARNINGS ON; SET ANSI_NULLS ON; SET ANSI_PADDING ON; SET CONCAT_NULL_YIELDS_NULL ON; SET QUOTED_IDENTIFIER ON; SET NUMERIC_ROUNDABORT OFF;");
+            return connection;
+        } catch (SQLException e) {
+            connection.close();
+            throw e;
+        }
     }
 }

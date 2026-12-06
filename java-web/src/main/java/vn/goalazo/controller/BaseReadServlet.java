@@ -37,7 +37,7 @@ public abstract class BaseReadServlet extends HttpServlet {
         } catch (SQLException e) {
             getServletContext().log("Read query failed; SQLState=" + e.getSQLState());
             resp.setStatus(503);
-            req.setAttribute("message", "Chưa kết nối được MySQL hoặc chưa khởi tạo schema. Kiểm tra cấu hình máy phát triển.");
+            req.setAttribute("message", "Chưa kết nối được SQL Server hoặc chưa khởi tạo schema. Kiểm tra cấu hình máy phát triển.");
             req.getRequestDispatcher("/WEB-INF/views/error.jsp").forward(req, resp);
         }
     }

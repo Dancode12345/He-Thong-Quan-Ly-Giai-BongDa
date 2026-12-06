@@ -109,7 +109,7 @@ Sau khi đồng bộ, dùng .\run.cmd từ thư mục gốc để build/test/ch�
 - Khóa season_id là phạm vi chính; kiểm tra quyền trên mọi thao tác ghi bằng server. Coach chỉ thao tác đội của mình; referee chỉ trận được phân công; Admin/BTC trong phạm vi giải/mùa.
 - Kết quả trận, diễn biến, cập nhật tiếp nhánh, biên bản và các cập nhật liên quan cần transaction, khóa phù hợp, validate liên kết cùng mùa/cùng đội.
 - Đặc biệt: audit_logs phải append-only, cần tài khoản DB/quyền và service riêng; schema hiện tạo bảng chưa thực thi append-only. Không log password, session token, giấy tờ cá nhân.
-- Không commit target/, dữ liệu MySQL, mật khẩu, file giấy tờ, .env, server/goalazo.db hoặc mã ngoài phạm vi.
+- Không commit target/, dữ liệu SQL Server, mật khẩu, file giấy tờ, .env, server/goalazo.db hoặc mã ngoài phạm vi.
 - Viết ít nhất test hợp lệ, không hợp lệ và phân quyền cho từng nghiệp vụ. Chạy .\mvnw.cmd clean verify (từ java-web) trước PR. Nếu test không chạy được, ghi rõ trong PR.
 - Nội dung PR: mã module, chức năng, file/SQL ảnh hưởng, bằng chứng test, ảnh minh họa nếu có, ràng buộc còn thiếu.
 
@@ -124,7 +124,7 @@ Tạo Pull Request từ nhánh riêng -> develop-java-mvc. Nhóm trưởng kiể
 
 ## Mốc phối hợp
 
-1. Cả nhóm chạy được WAR và kiểm tra health 21 bảng.
+1. Cả nhóm dùng SQL Server 2022, T-SQL, database phát triển riêng; chạy WAR và kiểm tra health 21 bảng.
 2. Song song làm các Model/DAO/service/test độc lập; Duy Đan hoàn tất auth/role/CSRF; Khánh hoàn tất roster đã duyệt.
 3. Phát tích hợp fixture; Quốc Khánh và Fim tích hợp kết quả/sự kiện; Tiến tích hợp tin tức và xuất báo cáo.
 4. Kiểm thử nghiệp vụ end-to-end từ tạo giải -> duyệt đội -> chia bảng -> sinh lịch -> kết quả -> BXH -> tổng kết.

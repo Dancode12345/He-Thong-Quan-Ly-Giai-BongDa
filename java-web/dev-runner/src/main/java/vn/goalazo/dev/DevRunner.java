@@ -54,7 +54,7 @@ public final class DevRunner {
             if (!context.getState().isAvailable()) throw new IllegalStateException("WAR deployment failed. See Tomcat logs.");
             System.out.println("\nGOALAZO: http://127.0.0.1:" + port + "/football/");
             System.out.println("Health:  http://127.0.0.1:" + port + "/football/api/health");
-            if (!configured()) System.out.println("MySQL not configured. Home is available; data pages require DB settings and schema.");
+            if (!configured()) System.out.println("SQL Server not configured. Home is available; data pages require DB settings and schema.");
             System.out.println("Press Ctrl+C to stop.");
             tomcat.getServer().await();
         } finally { stop.run(); }
@@ -78,62 +78,31 @@ public final class DevRunner {
     }
 
     private static void initializeDatabase(Path project) throws IOException, SQLException {
-        if (!configured()) throw new IllegalStateException("Set MySQL URL, user and password in config.local.properties or environment first.");
+        if (!configured()) throw new IllegalStateException("Set SQL Server JDBC URL, user and password in config.local.properties or environment first.");
         String url = System.getProperty("FOOTBALL_DB_URL");
-        if (!url.startsWith("jdbc:mysql:")) throw new IllegalArgumentException("Use a MySQL JDBC URL.");
-        // This tool is explicitly invoked, and works only on the pre-created database selected in the JDBC URL.
+        if (!url.startsWith("jdbc:sqlserver://")) throw new IllegalArgumentException("Use a SQL Server JDBC URL.");
         try (Connection conn = DriverManager.getConnection(url, System.getProperty("FOOTBALL_DB_USER"), System.getProperty("FOOTBALL_DB_PASSWORD"))) {
-            if (conn.getCatalog() == null || conn.getCatalog().isBlank()) throw new SQLException("Choose an existing database in the JDBC URL.");
+            String catalog = conn.getCatalog();
+            if (!"QL_GIAIBONGDA_KHANHHOA".equalsIgnoreCase(catalog)) {
+                throw new SQLException("Select QL_GIAIBONGDA_KHANHHOA in databaseName.");
+            }
             for (String name : List.of("01_schema.sql","02_seed_demo.sql")) {
                 String sql = Files.readString(project.resolve("sql").resolve(name), StandardCharsets.UTF_8);
-                // These versioned starter scripts contain no semicolons inside quoted literals.
-                // Fail closed rather than executing ambiguous statements if future scripts add such literals.
-                List<String> statements = splitSql(sql);
-                try (Statement statement = conn.createStatement()) {
-                    statement.setQueryTimeout(30);
-                    for (String part : statements) {
-                        String upper = part.toUpperCase(Locale.ROOT);
-                        if (upper.startsWith("CREATE DATABASE ") || upper.startsWith("USE ")) continue;
-                        statement.execute(part);
+                // GO is a client batch separator; keep local variables and transactions together.
+                for (String batch : sql.split("(?im)^\\h*GO\\h*(?:--[^\\r\\n]*)?\\r?$")) {
+                    if (batch.isBlank()) continue;
+                    try (Statement statement = conn.createStatement()) {
+                        statement.setQueryTimeout(60);
+                        statement.execute(batch);
+                        while (statement.getMoreResults() || statement.getUpdateCount() != -1) { /* drain results */ }
+                    } catch (SQLException e) {
+                        try (Statement rollback = conn.createStatement()) { rollback.execute("IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;"); } catch (SQLException ignored) {}
+                        throw e;
                     }
-                } catch (SQLException e) {
-                    try (Statement rollback = conn.createStatement()) { rollback.execute("ROLLBACK"); } catch (SQLException ignored) {}
-                    throw e;
                 }
                 System.out.println("Applied " + name);
             }
-            System.out.println("Schema and demo data initialized in the selected database. Existing rows were not reset.");
+            System.out.println("SQL Server schema and demo initialized in " + catalog + ". Existing records were not reset.");
         }
-    }
-
-    // Handles the SQL syntax used in the checked-in schema/seed (quoted strings, escaped/doubled quotes,
-    // backticks, line comments); stored routines / DELIMITER scripts must use a real migration tool.
-    static List<String> splitSql(String sql) {
-        List<String> result = new ArrayList<>();
-        StringBuilder buffer = new StringBuilder();
-        char quote = 0;
-        for (int i=0;i<sql.length();i++) {
-            char ch=sql.charAt(i);
-            if (quote != 0) {
-                buffer.append(ch);
-                if (ch=='\\' && i+1<sql.length()) buffer.append(sql.charAt(++i));
-                else if (ch==quote) {
-                    if (i+1<sql.length() && sql.charAt(i+1)==quote) buffer.append(sql.charAt(++i));
-                    else quote=0;
-                }
-            } else if (ch=='\'' || ch=='"' || ch=='`') { quote=ch; buffer.append(ch); }
-            else if (ch=='-' && i+2<sql.length() && sql.charAt(i+1)=='-' && Character.isWhitespace(sql.charAt(i+2))) {
-                while (i+1<sql.length() && sql.charAt(i+1)!='\n') i++;
-                buffer.append('\n');
-            } else if (ch==';') {
-                String part=buffer.toString().trim();
-                if (!part.isEmpty()) result.add(part);
-                buffer.setLength(0);
-            } else buffer.append(ch);
-        }
-        if (quote!=0) throw new IllegalArgumentException("Unterminated SQL quote.");
-        String tail=buffer.toString().trim();
-        if (!tail.isEmpty()) result.add(tail);
-        return result;
     }
 }

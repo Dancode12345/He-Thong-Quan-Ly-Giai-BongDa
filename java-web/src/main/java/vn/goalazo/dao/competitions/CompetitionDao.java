@@ -4,7 +4,7 @@ public final class CompetitionDao {
     private CompetitionDao() {}
     public static final String PUBLIC_LIST = """
         SELECT c.name,s.name,s.format,s.players_per_side,s.status
-        FROM competitions c JOIN seasons s ON c.competition_id=s.competition_id
+        FROM dbo.[competitions] c JOIN dbo.[seasons] s ON c.competition_id=s.competition_id
         WHERE s.status IN ('scheduled','ongoing','finished') ORDER BY s.start_date DESC,s.season_id DESC
         """;
 }

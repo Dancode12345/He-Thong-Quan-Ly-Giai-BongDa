@@ -9,7 +9,7 @@ import java.sql.*;
 public final class HealthServlet extends HttpServlet {
     private static final String CHECK_SQL = """
         SELECT COUNT(*) FROM information_schema.tables
-        WHERE table_schema=DATABASE() AND table_type='BASE TABLE' AND table_name IN (
+        WHERE TABLE_SCHEMA='dbo' AND TABLE_CATALOG=DB_NAME() AND table_type='BASE TABLE' AND table_name IN (
         'competitions','seasons','venues','users','user_roles','groups','teams','players','player_documents',
         'matches','match_lineups','match_officials','match_events','match_reports','disciplinary_cases','appeals',
         'team_finances','news','regulations','audit_logs','import_jobs')
