@@ -13,7 +13,7 @@ test "$ready" = 1
 cat /tmp/football-health.json
 python -c 'import json; d=json.load(open("/tmp/football-health.json")); assert d["status"]=="ok" and d["tables"]==21, d'
 for route in home competitions teams fixtures results statistics news regulations; do
-  code=$(curl -sS --max-time 30 -o "/tmp/football-$route.html" -w '%{http_code}' "$base/$route")
+  code=$(curl -sS --max-time 30 -D "/tmp/football-$route.headers" -o "/tmp/football-$route.html" -w '%{http_code}' "$base/$route")
   echo "GET /$route => $code"
   if [ "$code" != 200 ]; then
     head -c 3000 "/tmp/football-$route.html"
@@ -24,6 +24,17 @@ python - <<'PY'
 from pathlib import Path
 from html import unescape
 import unicodedata
+# Check both the HTTP encoding and static Vietnamese in every rendered JSP include.
+routes = ('home','competitions','teams','fixtures','results','statistics','news','regulations')
+for route in routes:
+    headers = Path('/tmp/football-'+route+'.headers').read_text(encoding='iso-8859-1').lower()
+    assert any(line.startswith('content-type:') and 'text/html' in line and 'charset=utf-8' in line.replace(' ', '') for line in headers.splitlines()), (route, headers)
+    html = unicodedata.normalize('NFC', unescape(Path('/tmp/football-'+route+'.html').read_text(encoding='utf-8')))
+    for expected in ('HỆ THỐNG QUẢN LÝ GIẢI BÓNG ĐÁ', 'Hệ Thống Quản Lý Giải Bóng Đá', 'Khám phá', 'Thông tin giải đấu', 'Thông tin được cập nhật từ SQL Server.'):
+        assert expected in html, f'{route}: incorrect Vietnamese text: {expected!r}'
+    if route != 'competitions':
+        assert 'Giải đấu đang theo dõi' in html, f'{route}: incorrect season selector encoding'
+    print(f'PASS UTF-8 /{route}: header, footer and season selector')
 for route, expected in [('teams','FC Phố Biển Nha Trang'), ('results','2 - 1')]:
     html = unicodedata.normalize('NFC', unescape(Path('/tmp/football-'+route+'.html').read_text(encoding='utf-8')))
     if expected not in html:
@@ -43,6 +54,13 @@ check_status() {
   fi
 }
 check_status 400 GET '/teams?season=-1'
+python - <<'PY'
+from pathlib import Path
+from html import unescape
+html = unescape(Path('/tmp/football-check.html').read_text(encoding='utf-8'))
+assert 'Không thể tải dữ liệu' in html and 'Khám phá' in html, 'Error JSP UTF-8 regression'
+print('PASS UTF-8 error page')
+PY
 check_status 403 GET '/manage'
 check_status 405 POST '/teams'
 check_status 404 GET '/WEB-INF/views/list.jsp'

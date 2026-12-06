@@ -1,3 +1,4 @@
+<%@ page pageEncoding="UTF-8" %>
 <c:if test="${scoped and not empty seasons}"><section class="site-tournament-bar" aria-label="Giải đấu đang theo dõi"><div class="site-container tournament-inner">
 <span class="tournament-icon"><svg class="ui-icon " aria-hidden="true" viewBox="0 0 24 24"><use href="<c:url value='/assets/portal/icons.svg'/>#trophy"/></svg></span><form method="get" action="<c:url value='${pagePath}'/>" class="season-select-form"><label class="site-eyebrow" for="season">Giải đấu đang theo dõi</label><div class="season-select-row"><select class="site-select" name="season" id="season">
 <c:forEach items="${seasons}" var="s"><option value="<c:out value='${s.id}'/>" <c:if test="${s.id == selectedSeason}">selected</c:if>><c:out value="${s.label}"/></option></c:forEach></select><button class="site-button site-button-secondary" type="submit">Xem</button></div></form>

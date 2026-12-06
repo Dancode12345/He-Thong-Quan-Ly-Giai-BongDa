@@ -4,4 +4,14 @@
     <display-name>Goalazo Khanh Hoa</display-name>
     <welcome-file-list><welcome-file>index.jsp</welcome-file></welcome-file-list>
     <session-config><session-timeout>30</session-timeout><cookie-config><http-only>true</http-only></cookie-config><tracking-mode>COOKIE</tracking-mode></session-config>
+    <!-- Each JSP source file, including statically included fragments, is UTF-8. -->
+    <jsp-config>
+        <jsp-property-group>
+            <url-pattern>*.jsp</url-pattern>
+            <url-pattern>*.jspf</url-pattern>
+            <page-encoding>UTF-8</page-encoding>
+        </jsp-property-group>
+    </jsp-config>
+    <request-character-encoding>UTF-8</request-character-encoding>
+    <response-character-encoding>UTF-8</response-character-encoding>
 </web-app>
