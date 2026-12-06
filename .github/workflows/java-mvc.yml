@@ -1,0 +1,82 @@
+name: Java MVC foundation
+on:
+  push:
+    branches: ['develop-java-mvc', 'feat/**', 'fix/**']
+    paths: ['java-web/**', '.github/workflows/java-mvc.yml']
+  pull_request:
+    branches: ['develop-java-mvc']
+    paths: ['java-web/**', '.github/workflows/java-mvc.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only-root-password
+          MYSQL_DATABASE: khanh_hoa_football_mvc
+          MYSQL_USER: football_app
+          MYSQL_PASSWORD: ci-only-app-password
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: java-web/pom.xml
+      - name: Build WAR and run Java unit tests
+        run: mvn -B -f java-web/pom.xml clean verify
+      - name: Create MySQL schema and repeat seed
+        env:
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2; do
+            docker exec -i -e MYSQL_PWD=ci-only-root-password "$MYSQL_CONTAINER" mysql -uroot < java-web/sql/01_schema.sql
+            docker exec -i -e MYSQL_PWD=ci-only-root-password "$MYSQL_CONTAINER" mysql -uroot < java-web/sql/02_seed_demo.sql
+          done
+          actual=$(docker exec -e MYSQL_PWD=ci-only-root-password "$MYSQL_CONTAINER" mysql -uroot -Nse "SELECT COUNT(*) FROM khanh_hoa_football_mvc.teams; SELECT COUNT(*) FROM khanh_hoa_football_mvc.matches; SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='khanh_hoa_football_mvc' AND table_type='BASE TABLE';")
+          expected=$(printf '10\n1\n21')
+          test "$actual" = "$expected"
+      - name: Start Tomcat and test HTTP endpoints
+        env:
+          MYSQL_PORT: ${{ job.services.mysql.ports[3306] }}
+        run: |
+          set -euo pipefail
+          docker run -d --name football-mvc-ci --network host \
+            -v "$PWD/java-web/target/football.war:/usr/local/tomcat/webapps/football.war:ro" \
+            -e "FOOTBALL_DB_URL=jdbc:mysql://127.0.0.1:$MYSQL_PORT/khanh_hoa_football_mvc?sslMode=REQUIRED&connectTimeout=5000&socketTimeout=10000" \
+            -e FOOTBALL_DB_USER=football_app -e FOOTBALL_DB_PASSWORD=ci-only-app-password \
+            tomcat:10.1-jdk17-temurin
+          base=http://127.0.0.1:8080/football
+          for attempt in $(seq 1 60); do
+            if curl -fsS "$base/api/health" > /tmp/football-health.json; then break; fi
+            sleep 2
+          done
+          python -c 'import json; d=json.load(open("/tmp/football-health.json")); assert d["status"]=="ok" and d["tables"]==21'
+          for route in home competitions teams fixtures results statistics news regulations; do
+            curl -fsS "$base/$route" > "/tmp/football-$route.html"
+          done
+          grep -q 'FC Phố Biển Nha Trang' /tmp/football-teams.html
+          grep -q '2 - 1' /tmp/football-results.html
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$base/teams?season=-1")" = 400
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$base/manage")" = 403
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$base/teams")" = 405
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$base/WEB-INF/views/list.jsp")" = 404
+      - name: Tomcat logs
+        if: failure()
+        run: docker logs football-mvc-ci || true
+      - name: Stop test container
+        if: always()
+        run: docker rm -f football-mvc-ci || true
