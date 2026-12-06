@@ -2,6 +2,7 @@ import { useState } from "react";
 import MatchCard from "../components/MatchCard";
 import StandingTable from "../components/StandingTable";
 import { useTournament } from "../context/TournamentContext";
+import { getTopScorers } from "../utils/playerStats";
 
 export default function MatchCenter() {
   const [tab, setTab] = useState("matches");
@@ -29,39 +30,7 @@ export default function MatchCenter() {
   });
   
   // 🌟 2. HÀM TỰ ĐỘNG QUÉT TOÀN BỘ TRẬN ĐẤU ĐỂ TÍNH VUA PHÁ LƯỚI
-  const getDynamicScorers = () => {
-    const scorerMap = {};
-
-    safeMatches.forEach((match) => {
-      if (match.scorers && Array.isArray(match.scorers)) {
-        match.scorers.forEach((scorer) => {
-          if (!scorer.name || scorer.name.trim() === "" || scorer.name.includes("Cầu thủ")) return;
-
-          const key = `${scorer.name.trim()}_${scorer.teamId}`;
-          const goalCount = Number(scorer.goals ?? 1);
-
-          if (scorerMap[key]) {
-            scorerMap[key].goals += goalCount;
-          } else {
-            const teamObj = (data?.teams || []).find((t) => t.id === scorer.teamId);
-            
-            scorerMap[key] = {
-              id: key,
-              name: scorer.name.trim(),
-              number: scorer.number ?? null,
-              team: teamObj ? teamObj.name : "Chưa xác định",
-              goals: goalCount,
-              avatar: "🏃‍♂️"
-            };
-          }
-        });
-      }
-    });
-
-    return Object.values(scorerMap).sort((a, b) => b.goals - a.goals).slice(0, 10);
-  };
-
-  const sortedScorers = getDynamicScorers();
+  const sortedScorers = getTopScorers(data.teams, safeMatches);
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-10 lg:px-6">

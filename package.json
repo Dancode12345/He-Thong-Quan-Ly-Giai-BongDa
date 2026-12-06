@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "npm rebuild && vite build",
-    "preview": "vite preview"
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/regression.test.mjs"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^5.0.0",

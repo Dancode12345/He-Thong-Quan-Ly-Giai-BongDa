@@ -1,11 +1,11 @@
 import { Save, RotateCcw } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import MatchCard from "../components/MatchCard";
 import { useTournament } from "../context/TournamentContext";
 import { getTeam } from "../utils/standings";
 
 export default function AdminDashboard() {
-  const { data, updateMatch, addNews, addTeam, addPlayer, updatePlayerStats, resetData } = useTournament();
+  const { data, updateMatch, addNews, addTeam, addPlayer, updatePlayerStats, resetData, loading, backendError, storageError } = useTournament();
   const [selectedMatch, setSelectedMatch] = useState(data.matches[0]?.id);
   const match = useMemo(() => data.matches.find((item) => item.id === selectedMatch) || data.matches[0], [data.matches, selectedMatch]);
   const [matchForm, setMatchForm] = useState(() => ({
@@ -17,35 +17,44 @@ export default function AdminDashboard() {
   const [teamForm, setTeamForm] = useState({ name: "", shortName: "", logo: "", color: "#17A964" });
   const [playerForm, setPlayerForm] = useState({ teamId: data.teams[0]?.id, name: "", number: "", position: "Tiền đạo" });
 
+  const [notice, setNotice] = useState('');
+  const showResult = (result, success) => { setNotice(result?.ok ? success : result?.error || 'Không thể lưu dữ liệu.'); return result?.ok; };
+  useEffect(() => {
+    setSelectedMatch(match?.id || '');
+    setMatchForm({ status: match?.status || 'scheduled', homeScore: match?.homeScore ?? '', awayScore: match?.awayScore ?? '' });
+  }, [match?.id, match?.status, match?.homeScore, match?.awayScore]);
+  useEffect(() => {
+    setPlayerForm(current => data.teams.some(t => t.id === current.teamId) ? current : { ...current, teamId: data.teams[0]?.id || '' });
+  }, [data.teams]);
+
   const syncMatch = (id) => {
     const next = data.matches.find((item) => item.id === id);
+    if (!next) return;
     setSelectedMatch(id);
     setMatchForm({ status: next.status, homeScore: next.homeScore ?? "", awayScore: next.awayScore ?? "" });
   };
 
   const saveMatch = (event) => {
     event.preventDefault();
-    updateMatch(match.id, matchForm);
+    if (!match) { setNotice("Chưa có trận đấu để cập nhật."); return; }
+    showResult(updateMatch(match.id, matchForm), "Đã lưu kết quả demo.");
   };
 
   const saveNews = (event) => {
     event.preventDefault();
-    if (!newsForm.title.trim()) return;
-    addNews(newsForm);
+    if (!showResult(addNews(newsForm), "Đã đăng tin demo.")) return;
     setNewsForm({ title: "", content: "", imageUrl: "" });
   };
 
   const saveTeam = (event) => {
     event.preventDefault();
-    if (!teamForm.name.trim() || !teamForm.shortName.trim()) return;
-    addTeam(teamForm);
+    if (!showResult(addTeam(teamForm), "Đã thêm đội demo.")) return;
     setTeamForm({ name: "", shortName: "", logo: "", color: "#17A964" });
   };
 
   const savePlayer = (event) => {
     event.preventDefault();
-    if (!playerForm.name.trim()) return;
-    addPlayer(playerForm.teamId, playerForm);
+    if (!showResult(addPlayer(playerForm.teamId, playerForm), "Đã thêm cầu thủ demo.")) return;
     setPlayerForm({ ...playerForm, name: "", number: "" });
   };
 
@@ -61,13 +70,18 @@ export default function AdminDashboard() {
         </button>
       </div>
 
+      <p className="mt-4 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Chế độ demo cục bộ: thao tác quản trị chỉ lưu trên trình duyệt, chưa ghi vào cơ sở dữ liệu máy chủ.</p>
+      {loading && <p role="status" className="mt-3 text-slate-500">Đang đồng bộ đội bóng...</p>}
+      {backendError && <p role="status" className="mt-3 text-amber-800">{backendError}</p>}
+      {storageError && <p role="alert" className="mt-3 text-red-700">{storageError}</p>}
+      {notice && <p role="status" className="mt-3 rounded bg-slate-100 p-3 font-bold text-navypro">{notice}</p>}
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_0.9fr]">
         <section className="rounded border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="text-2xl font-black text-navypro">Cập nhật trận đấu</h2>
           <form onSubmit={saveMatch} className="mt-5 grid gap-4">
             <label className="grid gap-2 text-sm font-bold text-slate-600">
               Chọn trận
-              <select value={selectedMatch} onChange={(event) => syncMatch(event.target.value)} className="rounded border border-slate-300 px-3 py-2">
+              <select value={selectedMatch || ""} onChange={(event) => syncMatch(event.target.value)} className="rounded border border-slate-300 px-3 py-2">
                 {data.matches.map((item) => {
                   const home = getTeam(data.teams, item.homeTeamId);
                   const away = getTeam(data.teams, item.awayTeamId);
@@ -87,12 +101,12 @@ export default function AdminDashboard() {
               <Input label="Bàn đội A" type="number" value={matchForm.homeScore} onChange={(value) => setMatchForm({ ...matchForm, homeScore: value })} />
               <Input label="Bàn đội B" type="number" value={matchForm.awayScore} onChange={(value) => setMatchForm({ ...matchForm, awayScore: value })} />
             </div>
-            <button className="inline-flex w-fit items-center gap-2 rounded bg-pitch px-4 py-2 text-sm font-black text-white">
+            <button disabled={!match || loading} className="inline-flex w-fit items-center gap-2 rounded bg-pitch px-4 py-2 text-sm font-black text-white">
               <Save size={16} /> Lưu kết quả
             </button>
           </form>
           <div className="mt-5">
-            <MatchCard match={match} teams={data.teams} />
+            {match ? <MatchCard match={match} teams={data.teams} /> : <p className="text-slate-500">Chưa có trận đấu.</p>}
           </div>
         </section>
 
@@ -118,20 +132,20 @@ export default function AdminDashboard() {
             <Input label="Tên ngắn" value={teamForm.shortName} onChange={(value) => setTeamForm({ ...teamForm, shortName: value })} />
             <Input label="Logo URL" value={teamForm.logo} onChange={(value) => setTeamForm({ ...teamForm, logo: value })} />
             <Input label="Màu đội" type="color" value={teamForm.color} onChange={(value) => setTeamForm({ ...teamForm, color: value })} />
-            <button className="rounded bg-pitch px-4 py-2 text-sm font-black text-white md:col-span-2">Thêm đội</button>
+            <button disabled={loading} className="rounded bg-pitch px-4 py-2 text-sm font-black text-white md:col-span-2">Thêm đội</button>
           </form>
 
           <form onSubmit={savePlayer} className="mt-8 grid gap-4 md:grid-cols-2">
             <label className="grid gap-2 text-sm font-bold text-slate-600">
               Đội
-              <select value={playerForm.teamId} onChange={(event) => setPlayerForm({ ...playerForm, teamId: event.target.value })} className="rounded border border-slate-300 px-3 py-2">
+              <select value={playerForm.teamId || ""} onChange={(event) => setPlayerForm({ ...playerForm, teamId: event.target.value })} className="rounded border border-slate-300 px-3 py-2">
                 {data.teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
               </select>
             </label>
             <Input label="Tên cầu thủ" value={playerForm.name} onChange={(value) => setPlayerForm({ ...playerForm, name: value })} />
             <Input label="Số áo" type="number" value={playerForm.number} onChange={(value) => setPlayerForm({ ...playerForm, number: value })} />
             <Input label="Vị trí" value={playerForm.position} onChange={(value) => setPlayerForm({ ...playerForm, position: value })} />
-            <button className="rounded bg-navypro px-4 py-2 text-sm font-black text-white md:col-span-2">Thêm cầu thủ</button>
+            <button disabled={loading || !data.teams.length} className="rounded bg-navypro px-4 py-2 text-sm font-black text-white md:col-span-2">Thêm cầu thủ</button>
           </form>
         </section>
 

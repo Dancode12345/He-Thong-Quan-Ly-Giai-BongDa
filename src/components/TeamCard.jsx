@@ -5,7 +5,7 @@ export default function TeamCard({ team }) {
 
   return (
     <a 
-      href={`#/teams/${safeId}`} 
+      href={`#/teams/${encodeURIComponent(safeId)}`} 
       className="group overflow-hidden rounded border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-glow"
     >
       {/* KHUNG ẢNH BANNER CHỨA LOGO THU NHỎ */}
@@ -17,8 +17,7 @@ export default function TeamCard({ team }) {
             alt={team.name} 
             className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105 z-10" 
             onError={(e) => {
-            e.target.onerror = null;
-            e.target.src = "https://images.unsplash.com/photo-1508098682722-e99c43a406b2?w=150";
+            if (!e.currentTarget.src.endsWith("/LOGO_NEW/default.svg")) e.currentTarget.src = "/LOGO_NEW/default.svg";
             }}
           />
         

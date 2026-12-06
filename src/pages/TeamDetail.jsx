@@ -1,5 +1,6 @@
 import MatchCard from "../components/MatchCard";
 import { useTournament } from "../context/TournamentContext";
+import { slugify } from "../utils/teamData";
 
 export default function TeamDetail({ teamId }) {
   const { data, loading } = useTournament();
@@ -8,38 +9,10 @@ export default function TeamDetail({ teamId }) {
     return <div className="p-10 text-center text-slate-500 font-bold">Đang tải dữ liệu từ database...</div>;
   }
 
-  console.log("🔍 URL đang truyền teamId là:", teamId);
-  console.log("📂 Danh sách teams hiện có:", data.teams);
-
-  // Hàm chuyển đổi tiếng Việt có dấu thành slug không dấu (vd: "Công An Tỉnh" -> "cong-an-tinh")
-  const slugify = (str) => {
-    if (!str) return "";
-    return String(str)
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/[đĐ]/g, "d")
-      .replace(/([^0-9a-z-\s])/g, "")
-      .replace(/(\s+)/g, "-");
-  };
-
-  // Giải mã URL và tìm kiếm linh hoạt tuyệt đối
-  const decodedTeamId = decodeURIComponent(teamId || "").trim();
+  let decodedTeamId = '';
+  try { decodedTeamId = decodeURIComponent(teamId || '').trim(); } catch { decodedTeamId = ''; }
   const targetSlug = slugify(decodedTeamId);
-
-  const team = data.teams.find((item) => {
-    const itemIdSlug = slugify(item.id);
-    const itemShortSlug = slugify(item.shortName);
-    const itemNameSlug = slugify(item.name);
-
-    return (
-      itemIdSlug === targetSlug ||
-      itemShortSlug === targetSlug ||
-      itemNameSlug.includes(targetSlug) ||
-      String(item.id).toLowerCase() === decodedTeamId.toLowerCase() ||
-      String(item.shortName).toLowerCase() === decodedTeamId.toLowerCase()
-    );
-  });
+  const team = targetSlug ? data.teams.find(item => [item.id, item.shortName, item.name].some(value => slugify(value) === targetSlug)) : undefined;
 
   // Nếu không tìm thấy, hiện thông báo rõ ràng luôn để biết router truyền thiếu hay thừa
   if (!team) {
@@ -47,8 +20,8 @@ export default function TeamDetail({ teamId }) {
       <main className="mx-auto max-w-7xl px-4 py-20 text-center">
         <div className="rounded-2xl bg-red-50 border border-red-200 p-8">
           <h2 className="text-2xl font-black text-red-600">Không tìm thấy đội bóng!</h2>
-          <p className="mt-2 text-slate-600">Hệ thống nhận diện `teamId` từ URL là: <strong className="text-slate-900">"{teamId}"</strong></p>
-          <p className="mt-1 text-sm text-slate-500">Hãy kiểm tra lại cách Router truyền tham số xuống component này.</p>
+          <p className="mt-2 text-slate-600">Mã đội bóng không hợp lệ hoặc không còn tồn tại.</p>
+          <p className="mt-1 text-sm text-slate-500"><a href="#/teams" className="font-bold text-pitch">Quay lại danh sách đội bóng</a></p>
         </div>
       </main>
     );
@@ -70,7 +43,7 @@ export default function TeamDetail({ teamId }) {
               src={team.logo} 
               alt={team.name} 
               className="h-full max-h-48 w-auto object-contain drop-shadow-md"
-              onError={(e) => { e.target.src = "/LOGO_NEW/default.png"; }}
+              onError={(e) => { if (!e.currentTarget.src.endsWith("/LOGO_NEW/default.svg")) e.currentTarget.src = "/LOGO_NEW/default.svg"; }}
             />
           </div>
           
