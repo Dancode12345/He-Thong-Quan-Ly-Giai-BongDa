@@ -1,0 +1,113 @@
+name: Java MVC foundation
+on:
+  push:
+    branches: ['develop-java-mvc', 'feat/**', 'fix/**']
+    paths: ['java-web/**', '.github/workflows/java-mvc.yml']
+  pull_request:
+    branches: ['develop-java-mvc']
+    paths: ['java-web/**', '.github/workflows/java-mvc.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only-root-password
+          MYSQL_DATABASE: khanh_hoa_football_mvc
+          MYSQL_USER: football_app
+          MYSQL_PASSWORD: ci-only-app-password
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: java-web/pom.xml
+      - name: Build WAR and run Java unit tests
+        run: mvn -B -f java-web/pom.xml clean verify
+      - name: Create MySQL schema and repeat seed
+        env:
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2; do
+            docker exec -i -e MYSQL_PWD=ci-only-root-password "$MYSQL_CONTAINER" mysql --default-character-set=utf8mb4 -uroot < java-web/sql/01_schema.sql
+            docker exec -i -e MYSQL_PWD=ci-only-root-password "$MYSQL_CONTAINER" mysql --default-character-set=utf8mb4 -uroot < java-web/sql/02_seed_demo.sql
+          done
+          actual=$(docker exec -e MYSQL_PWD=ci-only-root-password "$MYSQL_CONTAINER" mysql -uroot -Nse "SELECT COUNT(*) FROM khanh_hoa_football_mvc.teams; SELECT COUNT(*) FROM khanh_hoa_football_mvc.matches; SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='khanh_hoa_football_mvc' AND table_type='BASE TABLE';")
+          expected=$(printf '10\n1\n21')
+          test "$actual" = "$expected"
+      - name: Start Tomcat and test HTTP endpoints
+        env:
+          MYSQL_PORT: ${{ job.services.mysql.ports[3306] }}
+        run: |
+          set -euo pipefail
+          docker run -d --name football-mvc-ci --network host \
+            -v "$PWD/java-web/target/football.war:/usr/local/tomcat/webapps/football.war:ro" \
+            -e "FOOTBALL_DB_URL=jdbc:mysql://127.0.0.1:$MYSQL_PORT/khanh_hoa_football_mvc?sslMode=REQUIRED&connectTimeout=5000&socketTimeout=10000" \
+            -e FOOTBALL_DB_USER=football_app -e FOOTBALL_DB_PASSWORD=ci-only-app-password \
+            tomcat:10.1-jdk17-temurin
+          base=http://127.0.0.1:8080/football
+          ready=0
+          for attempt in $(seq 1 60); do
+            if curl -fsS --connect-timeout 2 --max-time 10 "$base/api/health" > /tmp/football-health.json; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          test "$ready" = 1
+          cat /tmp/football-health.json
+          python -c 'import json; d=json.load(open("/tmp/football-health.json")); assert d["status"]=="ok" and d["tables"]==21, d'
+          for route in home competitions teams fixtures results statistics news regulations; do
+            code=$(curl -sS --max-time 30 -o "/tmp/football-$route.html" -w '%{http_code}' "$base/$route")
+            echo "GET /$route => $code"
+            if [ "$code" != 200 ]; then
+              head -c 3000 "/tmp/football-$route.html"
+              exit 1
+            fi
+          done
+          python - <<'PY'
+          from pathlib import Path
+          from html import unescape
+          import unicodedata
+          for route, expected in [('teams','FC Phố Biển Nha Trang'), ('results','2 - 1')]:
+              html = unicodedata.normalize('NFC', unescape(Path('/tmp/football-'+route+'.html').read_text(encoding='utf-8')))
+              if expected not in html:
+                  print(html[:4000])
+                  raise AssertionError(f'{route}: expected {expected!r}')
+              print(f'PASS {route}: {expected}')
+          PY
+          check_status() {
+            expected="$1"
+            method="$2"
+            route="$3"
+            actual=$(curl -sS --max-time 30 -o /tmp/football-check.html -w '%{http_code}' -X "$method" "$base$route")
+            echo "$method $route => $actual (expected $expected)"
+            if [ "$actual" != "$expected" ]; then
+              head -c 3000 /tmp/football-check.html
+              exit 1
+            fi
+          }
+          check_status 400 GET '/teams?season=-1'
+          check_status 403 GET '/manage'
+          check_status 405 POST '/teams'
+          check_status 404 GET '/WEB-INF/views/list.jsp'
+      - name: Tomcat logs
+        if: failure()
+        run: docker logs football-mvc-ci || true
+      - name: Stop test container
+        if: always()
+        run: docker rm -f football-mvc-ci || true
