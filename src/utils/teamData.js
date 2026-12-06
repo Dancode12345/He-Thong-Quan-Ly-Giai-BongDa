@@ -19,9 +19,9 @@ export function mergeBackendData(current, incoming) {
   const consumed = new Set();
   const remoteIds = new Set(remote.map(t => t.id));
   const nameCounts = new Map();
-  for (const t of remote) nameCounts.set(normalizeName(t.name), (nameCounts.get(normalizeName(t.name)) || 0) + 1);
+  for (const t of remote) nameCounts.set(slugify(t.name), (nameCounts.get(slugify(t.name)) || 0) + 1);
   const teams = remote.map(team => {
-    const locals = current.teams.filter(local => !consumed.has(local) && (String(local.id) === team.id || (!remoteIds.has(String(local.id)) && nameCounts.get(normalizeName(team.name)) === 1 && normalizeName(local.name) === normalizeName(team.name))));
+    const locals = current.teams.filter(local => !consumed.has(local) && (String(local.id) === team.id || (!remoteIds.has(String(local.id)) && nameCounts.get(slugify(team.name)) === 1 && slugify(local.name) === slugify(team.name))));
     const players = new Map();
     for (const player of team.players) players.set(String(player.id), player);
     for (const local of locals) {
