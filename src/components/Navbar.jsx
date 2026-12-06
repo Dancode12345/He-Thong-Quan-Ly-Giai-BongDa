@@ -9,7 +9,7 @@ const navItems = [
   { label: "Tin tức", path: "#/news" },
   { label: "Điều lệ", path: "#/regulations" },
   // { label: "Thống kê", path: "#/stats" },
-  // { label: "Admin", path: "#/admin" }
+  ...(import.meta.env.DEV ? [{ label: "Quản trị (demo)", path: "#/admin" }] : [])
 ];
 
 export default function Navbar({ route }) {

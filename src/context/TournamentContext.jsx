@@ -1,184 +1,91 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { initialTournamentData } from "../data/mockData";
-import { calculateStandings, getNextMatch } from "../utils/standings";
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { initialTournamentData } from '../data/mockData';
+import { calculateStandings, getNextMatch } from '../utils/standings';
+import { mergeBackendData, logoPath, slugify, normalizeName, parseNonnegativeInt, validateMatchResult } from '../utils/teamData';
 
-const STORAGE_KEY = "tnhssv-football-portal";
+const STORAGE_KEY = 'tnhssv-football-portal';
 const TournamentContext = createContext(null);
-
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 const readStoredData = () => {
-  // Lấy từ localStorage nếu có, nếu không dùng initialTournamentData
-  const saved = localStorage.getItem(STORAGE_KEY);
-  if (saved) {
-    try {
-      return JSON.parse(saved);
-    } catch (e) {
-      console.error("Lỗi đọc localStorage:", e);
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (saved && Array.isArray(saved.teams) && Array.isArray(saved.matches) && Array.isArray(saved.news) && Array.isArray(saved.regulations) && saved.tournament) {
+      return { ...saved, teams: saved.teams.map(team => ({ ...team, logo: logoPath(team.logo), players: Array.isArray(team.players) ? team.players : [] })) };
     }
-  }
-  return initialTournamentData; 
+  } catch (error) { console.warn('Không đọc được dữ liệu trình duyệt:', error.message); }
+  return initialTournamentData;
 };
+const makeId = prefix => `${prefix}-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
 
 export function TournamentProvider({ children }) {
   const [data, setData] = useState(readStoredData);
-
-  // 🌟 ĐỒNG BỘ DỮ LIỆU TỪ BACKEND SQLITE API KHI KHỞI CHẠY
+  const [loading, setLoading] = useState(true);
+  const [backendError, setBackendError] = useState('');
+  const [storageError, setStorageError] = useState('');
   useEffect(() => {
-    async function fetchBackendTeams() {
+    const controller = new AbortController();
+    let active = true;
+    const timeout = setTimeout(() => controller.abort(), 7000);
+    async function fetchTeams() {
       try {
-        const response = await fetch("http://localhost:5000/api/teams");
-        if (!response.ok) throw new Error("Không thể kết nối API backend");
-        
+        const response = await fetch(`${API_BASE}/api/teams`, { signal: controller.signal });
+        if (!response.ok) throw new Error(`API ${response.status}`);
         const result = await response.json();
-        if (result.teams && Array.isArray(result.teams)) {
-          // Chuẩn hóa dữ liệu teams từ SQLite khớp với cấu trúc frontend
-          const formattedTeams = result.teams.map((team) => {
-            const generatedId = team.shortName 
-              ? team.shortName.toLowerCase() 
-              : team.name.replace(/^FC\s+/i, "").toLowerCase().replace(/\s+/g, "-");
-
-            return {
-              ...team,
-              id: generatedId,
-              group: team.group_name || team.group || "A",
-              shortName: team.shortName || team.name.replace(/^FC\s+/i, "").slice(0, 5).toUpperCase(),
-              logo: team.logo ? `/LOGO_NEW/${team.logo.trim()}` : "/LOGO_NEW/default.png",
-              color: team.color || "#17A964",
-              players: Array.isArray(team.players) ? team.players : []
-            };
-          });
-
-          // Cập nhật đè danh sách teams từ SQLite vào state nhưng giữ nguyên matches, news...
-          setData((current) => ({
-            ...current,
-            teams: formattedTeams
-          }));
-        }
-      } catch (err) {
-        console.warn("Không kết nối được Backend SQLite, đang dùng dữ liệu mock/local:", err.message);
-      }
+        if (!Array.isArray(result.teams)) throw new Error('API trả về dữ liệu không hợp lệ');
+        // Validate before enqueueing state update (errors in a React updater escape this try/catch).
+        mergeBackendData({ teams: [], matches: [] }, result.teams);
+        if (active) { setData(current => mergeBackendData(current, result.teams)); setBackendError(''); }
+      } catch (error) {
+        if (active) { setBackendError('Chưa kết nối được API đội bóng. Đang hiển thị dữ liệu mẫu hoặc dữ liệu lưu trên trình duyệt.'); console.warn(error.message); }
+      } finally { clearTimeout(timeout); if (active) setLoading(false); }
     }
-
-    fetchBackendTeams();
+    fetchTeams();
+    return () => { active = false; clearTimeout(timeout); controller.abort(); };
   }, []);
-
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); setStorageError(''); }
+    catch { setStorageError('Không lưu được dữ liệu demo trên trình duyệt.'); }
   }, [data]);
-
   const standings = useMemo(() => calculateStandings(data.teams, data.matches), [data.teams, data.matches]);
   const nextMatch = useMemo(() => getNextMatch(data.matches), [data.matches]);
-
   const updateMatch = (matchId, payload) => {
-    setData((current) => ({
-      ...current,
-      matches: current.matches.map((match) =>
-        match.id === matchId
-          ? {
-              ...match,
-              ...payload,
-              homeScore: payload.homeScore === "" ? null : Number(payload.homeScore),
-              awayScore: payload.awayScore === "" ? null : Number(payload.awayScore)
-            }
-          : match
-      )
-    }));
+    const valid = validateMatchResult(payload);
+    if (!valid.ok || !data.matches.some(m => m.id === matchId)) return valid.ok ? { ok: false, error: 'Không tìm thấy trận.' } : valid;
+    setData(current => ({ ...current, matches: current.matches.map(m => m.id === matchId ? { ...m, ...valid.value } : m) }));
+    return { ok: true };
   };
-
-  const addNews = (article) => {
-    setData((current) => ({
-      ...current,
-      news: [
-        {
-          id: `n-${Date.now()}`,
-          category: "BTC",
-          createdAt: new Date().toISOString().slice(0, 10),
-          ...article
-        },
-        ...current.news
-      ]
-    }));
+  const addNews = article => {
+    const title = article.title.trim(), content = article.content.trim();
+    if (!title || !content) return { ok: false, error: 'Vui lòng nhập tiêu đề và nội dung.' };
+    setData(current => ({ ...current, news: [{ ...article, id: makeId('n'), title, content, category: 'BTC', createdAt: new Date().toISOString().slice(0, 10) }, ...current.news] }));
+    return { ok: true };
   };
-
-  const addTeam = (team) => {
-    setData((current) => ({
-      ...current,
-      teams: [
-        ...current.teams,
-        {
-          id: team.shortName.toLowerCase().replace(/\s+/g, "-"),
-          logo: "https://images.unsplash.com/photo-1575361204480-aadea25e6e68?auto=format&fit=crop&w=400&q=80",
-          color: "#17A964",
-          players: [],
-          ...team
-        }
-      ]
-    }));
+  const addTeam = team => {
+    const id = slugify(team.shortName), name = team.name.trim(), shortName = team.shortName.trim().toUpperCase();
+    if (!id || !name) return { ok: false, error: 'Vui lòng nhập tên và mã đội hợp lệ.' };
+    if (data.teams.some(t => t.id === id || normalizeName(t.name) === normalizeName(name))) return { ok: false, error: 'Tên hoặc mã đội đã tồn tại.' };
+    setData(current => ({ ...current, teams: [...current.teams, { ...team, id, name, shortName, logo: logoPath(team.logo), group: team.group || 'A', color: team.color || '#17A964', players: [] }] }));
+    return { ok: true };
   };
-
   const addPlayer = (teamId, player) => {
-    setData((current) => ({
-      ...current,
-      teams: current.teams.map((team) =>
-        team.id === teamId
-          ? {
-              ...team,
-              players: [
-                ...team.players,
-                {
-                  id: `p-${Date.now()}`,
-                  goals: 0,
-                  assists: 0,
-                  ...player,
-                  number: Number(player.number)
-                }
-              ]
-            }
-          : team
-      )
-    }));
+    const team = data.teams.find(t => t.id === teamId);
+    const number = parseNonnegativeInt(player.number);
+    if (!team || !player.name.trim() || !player.position.trim() || number === null || number < 1 || number > 99) return { ok: false, error: 'Chọn đội, nhập tên, vị trí và số áo từ 1 đến 99.' };
+    if (team.players.some(p => Number(p.number) === number)) return { ok: false, error: 'Số áo đã được sử dụng trong đội.' };
+    setData(current => ({ ...current, teams: current.teams.map(t => t.id === teamId ? { ...t, players: [...t.players, { id: makeId('p'), name: player.name.trim(), number, position: player.position.trim(), goals: 0, assists: 0 }] } : t) }));
+    return { ok: true };
   };
-
   const updatePlayerStats = (teamId, playerId, stats) => {
-    setData((current) => ({
-      ...current,
-      teams: current.teams.map((team) =>
-        team.id === teamId
-          ? {
-              ...team,
-              players: team.players.map((player) =>
-                player.id === playerId
-                  ? {
-                      ...player,
-                      goals: Math.max(0, Number(stats.goals)),
-                      assists: Math.max(0, Number(stats.assists))
-                    }
-                  : player
-              )
-            }
-          : team
-      )
-    }));
+    const goals = parseNonnegativeInt(stats.goals), assists = parseNonnegativeInt(stats.assists);
+    if (goals === null || assists === null) return;
+    setData(current => ({ ...current, teams: current.teams.map(t => t.id === teamId ? { ...t, players: t.players.map(p => p.id === playerId ? { ...p, goals, assists } : p) } : t) }));
   };
-
-  const resetData = () => setData(initialTournamentData);
-
-  const value = {
-    data,
-    standings,
-    nextMatch,
-    updateMatch,
-    addNews,
-    addTeam,
-    addPlayer,
-    updatePlayerStats,
-    resetData
-  };
-
+  const resetData = () => { if (window.confirm('Khôi phục dữ liệu mẫu sẽ bỏ các chỉnh sửa demo lưu trong trình duyệt. Tiếp tục?')) setData(initialTournamentData); };
+  const value = { data, loading, backendError, storageError, standings, nextMatch, updateMatch, addNews, addTeam, addPlayer, updatePlayerStats, resetData };
   return <TournamentContext.Provider value={value}>{children}</TournamentContext.Provider>;
 }
-
 export const useTournament = () => {
   const context = useContext(TournamentContext);
-  if (!context) throw new Error("useTournament must be used inside TournamentProvider");
+  if (!context) throw new Error('useTournament must be used inside TournamentProvider');
   return context;
 };

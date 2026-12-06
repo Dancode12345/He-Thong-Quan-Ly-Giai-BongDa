@@ -8,7 +8,7 @@ import MatchDetail from "./pages/MatchDetail";
 import News from "./pages/News";
 import NewsDetail from "./pages/NewsDetail";
 import Regulations from "./pages/Regulations";
-// import Stats from "./pages/Stats";
+import Stats from "./pages/Stats";
 import TeamDetail from "./pages/TeamDetail";
 import Teams from "./pages/Teams";
 import { useEffect, useState } from "react";
@@ -52,7 +52,7 @@ export default function App() {
   
   if (route === "/regulations") page = <Regulations />;
   if (route === "/stats") page = <Stats />;
-  if (route === "/admin") page = <AdminDashboard />;
+  if (route === "/admin") page = import.meta.env.DEV ? <AdminDashboard /> : <main className="mx-auto max-w-4xl px-4 py-12"><h1 className="text-2xl font-black text-navypro">Khu vực quản trị chưa được mở</h1><p className="mt-3 text-slate-600">Bản công khai chưa tích hợp đăng nhập và phân quyền. Vui lòng liên hệ ban tổ chức.</p><a href="#/" className="mt-4 inline-block font-bold text-pitch">Về trang chủ</a></main>;
 
   return (
     <div className="min-h-screen bg-chalk flex flex-col">

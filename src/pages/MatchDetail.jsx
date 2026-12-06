@@ -11,7 +11,7 @@ export default function MatchDetail({ matchId }) {
 
   // Hàm tra cứu đội bóng an toàn tuyệt đối, chống lỗi rớt logo hay lệch ID
   const findTeam = (teamId) => {
-    if (!teamId) return { name: "Chưa xác định", shortName: "---", logo: "/LOGO_NEW/default.png" };
+    if (!teamId) return { name: "Chưa xác định", shortName: "---", logo: "/LOGO_NEW/default.svg" };
     
     const found = teams.find((t) => 
       String(t.id)?.toLowerCase() === String(teamId)?.toLowerCase() || 
@@ -22,7 +22,7 @@ export default function MatchDetail({ matchId }) {
     if (found) {
       return {
         ...found,
-        logo: found.logo && found.logo.trim() !== "" ? found.logo : "/LOGO_NEW/default.png"
+        logo: found.logo && found.logo.trim() !== "" ? found.logo : "/LOGO_NEW/default.svg"
       };
     }
 
@@ -91,7 +91,7 @@ export default function MatchDetail({ matchId }) {
                 src={homeTeam.logo} 
                 alt={homeTeam.name} 
                 className="h-16 w-16 rounded-full border border-slate-200 object-cover bg-white p-1 shadow-sm"
-                onError={(e) => { e.target.src = "/LOGO_NEW/default.png"; }}
+                onError={(e) => { if (!e.currentTarget.src.endsWith("/LOGO_NEW/default.svg")) e.currentTarget.src = "/LOGO_NEW/default.svg"; }}
               />
               <div>
                 <p className="text-lg font-black text-navypro">{homeTeam.name}</p>
@@ -118,7 +118,7 @@ export default function MatchDetail({ matchId }) {
                 src={awayTeam.logo} 
                 alt={awayTeam.name} 
                 className="h-16 w-16 rounded-full border border-slate-200 object-cover bg-white p-1 shadow-sm"
-                onError={(e) => { e.target.src = "/LOGO_NEW/default.png"; }}
+                onError={(e) => { if (!e.currentTarget.src.endsWith("/LOGO_NEW/default.svg")) e.currentTarget.src = "/LOGO_NEW/default.svg"; }}
               />
             </div>
           </div>
