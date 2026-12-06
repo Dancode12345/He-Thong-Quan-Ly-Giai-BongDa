@@ -10,7 +10,7 @@ public final class SeasonDao {
     public List<SeasonOption> findPublic() throws SQLException {
         String sql = """
             SELECT s.season_id, CONCAT(c.name, ' - ', s.name) AS label
-            FROM seasons s JOIN competitions c ON c.competition_id=s.competition_id
+            FROM dbo.[seasons] s JOIN dbo.[competitions] c ON c.competition_id=s.competition_id
             WHERE s.status IN ('scheduled','ongoing','finished')
             ORDER BY CASE s.status WHEN 'ongoing' THEN 0 WHEN 'scheduled' THEN 1 ELSE 2 END,
                      s.start_date DESC, s.season_id DESC

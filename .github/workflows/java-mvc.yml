@@ -11,22 +11,12 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    services:
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_ROOT_PASSWORD: ci-only-root-password
-          MYSQL_DATABASE: khanh_hoa_football_mvc
-          MYSQL_USER: football_app
-          MYSQL_PASSWORD: ci-only-app-password
-        ports:
-          - 3306/tcp
-        options: >-
-          --health-cmd="mysqladmin ping -h localhost"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=15
+    timeout-minutes: 20
+    env:
+      FOOTBALL_DB_URL: 'jdbc:sqlserver://127.0.0.1:1433;databaseName=QL_GIAIBONGDA_KHANHHOA;encrypt=true;trustServerCertificate=true;loginTimeout=5;socketTimeout=15000'
+      FOOTBALL_DB_USER: football_app
+      FOOTBALL_DB_PASSWORD: 'CiOnly!V7m9Qk2_2026'
+      SQLCMDPASSWORD: 'CiOnly!SqlServer_Admin_2026'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -35,59 +25,50 @@ jobs:
           java-version: '17'
           cache: maven
           cache-dependency-path: java-web/pom.xml
-      - name: Build WAR and run Java unit tests
+      - name: Build WAR and Java unit tests
         run: cd java-web && ./mvnw -B clean verify
-      - name: Initialize MySQL with the same JDBC setup tool as developers
-        env:
-          MYSQL_PORT: ${{ job.services.mysql.ports[3306] }}
-          FOOTBALL_DB_USER: football_app
-          FOOTBALL_DB_PASSWORD: ci-only-app-password
-        run: |
-          cd java-web
-          export FOOTBALL_DB_URL="jdbc:mysql://127.0.0.1:$MYSQL_PORT/khanh_hoa_football_mvc?sslMode=REQUIRED&connectTimeout=5000&socketTimeout=10000"
-          ./mvnw -B -f dev-runner/pom.xml compile exec:exec -Dfootball.mode=init
-          ./mvnw -B -f dev-runner/pom.xml compile exec:exec -Dfootball.mode=init
-      - name: Create MySQL schema and repeat seed
-        env:
-          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+      - name: Start SQL Server 2022 Developer
         run: |
           set -euo pipefail
-          for attempt in 1 2; do
-            docker exec -i -e MYSQL_PWD=ci-only-root-password "$MYSQL_CONTAINER" mysql --default-character-set=utf8mb4 -uroot < java-web/sql/01_schema.sql
-            docker exec -i -e MYSQL_PWD=ci-only-root-password "$MYSQL_CONTAINER" mysql --default-character-set=utf8mb4 -uroot < java-web/sql/02_seed_demo.sql
+          docker run -d --name football-sql-ci -e ACCEPT_EULA=Y -e MSSQL_PID=Developer -e "MSSQL_SA_PASSWORD=$SQLCMDPASSWORD" -p 127.0.0.1:1433:1433 mcr.microsoft.com/mssql/server:2022-latest
+          ready=0
+          for attempt in $(seq 1 90); do
+            if docker exec -e SQLCMDPASSWORD football-sql-ci /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q 'SELECT 1'; then ready=1; break; fi
+            sleep 2
           done
-          actual=$(docker exec -e MYSQL_PWD=ci-only-root-password "$MYSQL_CONTAINER" mysql -uroot -Nse "SELECT COUNT(*) FROM khanh_hoa_football_mvc.teams; SELECT COUNT(*) FROM khanh_hoa_football_mvc.matches; SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='khanh_hoa_football_mvc' AND table_type='BASE TABLE';")
-          expected=$(printf '10\n1\n21')
-          test "$actual" = "$expected"
-      - name: Start Tomcat and test HTTP endpoints
-        env:
-          MYSQL_PORT: ${{ job.services.mysql.ports[3306] }}
+          test "$ready" = 1
+          docker exec -i -e SQLCMDPASSWORD football-sql-ci /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -f 65001 < java-web/sql/00_create_database.sql
+          docker exec -e SQLCMDPASSWORD football-sql-ci /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q "CREATE LOGIN football_app WITH PASSWORD='$FOOTBALL_DB_PASSWORD'; USE QL_GIAIBONGDA_KHANHHOA; CREATE USER football_app FOR LOGIN football_app WITH DEFAULT_SCHEMA=dbo; ALTER ROLE db_owner ADD MEMBER football_app;"
+      - name: Initialize SQL Server via JDBC twice and verify SSMS scripts
         run: |
           set -euo pipefail
-          docker run -d --name football-mvc-ci --network host \
-            -v "$PWD/java-web/target/football.war:/usr/local/tomcat/webapps/football.war:ro" \
-            -e "FOOTBALL_DB_URL=jdbc:mysql://127.0.0.1:$MYSQL_PORT/khanh_hoa_football_mvc?sslMode=REQUIRED&connectTimeout=5000&socketTimeout=10000" \
-            -e FOOTBALL_DB_USER=football_app -e FOOTBALL_DB_PASSWORD=ci-only-app-password \
-            tomcat:10.1-jdk17-temurin
-          bash java-web/scripts/smoke-test.sh
-      - name: Tomcat logs
-        if: failure()
-        run: docker logs football-mvc-ci || true
-      - name: Stop test container
-        if: always()
-        run: docker rm -f football-mvc-ci || true
-      - name: Start embedded Tomcat and test HTTP endpoints
-        env:
-          MYSQL_PORT: ${{ job.services.mysql.ports[3306] }}
-          FOOTBALL_DB_USER: football_app
-          FOOTBALL_DB_PASSWORD: ci-only-app-password
+          cd java-web
+          ./mvnw -B -f dev-runner/pom.xml compile exec:exec -Dfootball.mode=init
+          ./mvnw -B -f dev-runner/pom.xml compile exec:exec -Dfootball.mode=init
+          for f in sql/01_schema.sql sql/02_seed_demo.sql sql/03_verify.sql; do
+            docker exec -i -e SQLCMDPASSWORD football-sql-ci /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -d QL_GIAIBONGDA_KHANHHOA -C -b -f 65001 < "$f"
+          done
+          docker exec -e SQLCMDPASSWORD football-sql-ci /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -d QL_GIAIBONGDA_KHANHHOA -C -b -Q "IF (SELECT COUNT(*) FROM sys.tables WHERE schema_id=SCHEMA_ID('dbo')) <> 21 OR (SELECT COUNT(*) FROM dbo.teams) <> 10 OR (SELECT COUNT(*) FROM dbo.matches) <> 1 THROW 50001, 'Unexpected demo counts', 1; ALTER ROLE db_owner DROP MEMBER football_app; ALTER ROLE db_datareader ADD MEMBER football_app; ALTER ROLE db_datawriter ADD MEMBER football_app;"
+      - name: Start embedded Tomcat and test SQL Server HTTP endpoints
         run: |
           set -euo pipefail
-          export FOOTBALL_DB_URL="jdbc:mysql://127.0.0.1:$MYSQL_PORT/khanh_hoa_football_mvc?sslMode=REQUIRED&connectTimeout=5000&socketTimeout=10000"
-          setsid bash java-web/run.sh -Dfootball.port=8081 >/tmp/embedded.log 2>&1 &
+          setsid bash java-web/run.sh -Dfootball.port=8081 >/tmp/football-embedded.log 2>&1 &
           pid=$!
-          trap 'kill -- -"$pid" 2>/dev/null || true; cat /tmp/embedded.log' EXIT
+          trap 'kill -- -"$pid" 2>/dev/null || true; cat /tmp/football-embedded.log' EXIT
           bash java-web/scripts/smoke-test.sh http://127.0.0.1:8081/football
+      - name: Start standalone Tomcat and verify WAR portability
+        run: |
+          set -euo pipefail
+          docker run -d --name football-mvc-ci --network host -v "$PWD/java-web/target/football.war:/usr/local/tomcat/webapps/football.war:ro" -e FOOTBALL_DB_URL -e FOOTBALL_DB_USER -e FOOTBALL_DB_PASSWORD tomcat:10.1-jdk17-temurin
+          bash java-web/scripts/smoke-test.sh http://127.0.0.1:8080/football
+      - name: Container logs
+        if: failure()
+        run: |
+          docker logs football-sql-ci || true
+          docker logs football-mvc-ci || true
+      - name: Clean CI containers
+        if: always()
+        run: docker rm -f football-sql-ci football-mvc-ci || true
   windows-run:
     runs-on: windows-latest
     timeout-minutes: 15
@@ -119,7 +100,7 @@ jobs:
             }
             if (!$ok) { throw 'Embedded Tomcat home did not become ready' }
             $r = Invoke-WebRequest 'http://127.0.0.1:8082/football/api/health' -SkipHttpErrorCheck -TimeoutSec 10
-            if ($r.StatusCode -ne 503) { throw "Expected 503 without MySQL settings, got $($r.StatusCode)" }
+            if ($r.StatusCode -ne 503) { throw "Expected 503 without SQL Server settings, got $($r.StatusCode)" }
             Write-Host 'PASS run.cmd from repo root: JSP home 200, missing DB health 503'
           } finally {
             taskkill /PID $p.Id /T /F 2>$null | Out-Null
