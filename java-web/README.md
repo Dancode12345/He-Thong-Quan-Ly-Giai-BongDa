@@ -1,6 +1,6 @@
 # Hệ thống quản lý giải bóng đá tỉnh Khánh Hòa — Java MVC
 
-Nền tảng phát triển chung của nhóm Web Nhà Làm, tách khỏi bản React/Node/SQLite ở thư mục gốc. Đây là bản nền đọc dữ liệu thật từ MySQL, không phải sản phẩm đã hoàn thành 36 module.
+Nền tảng phát triển chung của nhóm Web Nhà Làm, tách khỏi bản React/Node/SQLite ở thư mục gốc. Đây là bản nền đọc dữ liệu thật từ SQL Server, không phải sản phẩm đã hoàn thành 36 module.
 
 ## 1. Chạy nhanh (Windows)
 
@@ -9,8 +9,8 @@ JDK 17+ (Java 25 cũng được), JSP/Servlet MVC, SQL Server 2022 Developer/Exp
 ~~~powershell
 .\run.cmd
 ~~~
-Website: http://localhost:8080/football/. Dừng bằng Ctrl+C. Nếu cổng bận: .\run.cmd -Dfootball.port=8081. Sau khi sửa Java/JSP, dừng và chạy lại. Linux/macOS: cd java-web && ./run.sh. Chỉ build/test: cd java-web rồi .\mvnw.cmd clean verify.
-Trang chủ mở được khi chưa cấu hình SQL Server; health và các trang dữ liệu trả 503.
+Mở địa chỉ GOALAZO hiển thị cuối Terminal (mặc định http://127.0.0.1:8080/football/). Nếu cổng 8080 bận, bộ chạy tự chọn cổng khả dụng trong 8081–8099 hoặc để hệ điều hành cấp cổng, không cần thêm tham số. Dừng bằng Ctrl+C. Nếu muốn chọn cổng cố định, vẫn có thể dùng .\run.cmd "-Dfootball.port=8081". Không tự dừng tiến trình khác. Sau khi sửa Java/JSP, dừng và chạy lại. Linux/macOS: cd java-web && ./run.sh. Chỉ build/test: cd java-web rồi .\mvnw.cmd clean verify.
+Trang chủ mở được khi chưa cấu hình SQL Server; health và các trang dữ liệu trả 503. Khi kiểm thử, thay cổng trong ví dụ dưới đây bằng cổng được in ra ở Terminal.
 
 ## 2. Khởi tạo SQL Server bằng SSMS (một lần)
 

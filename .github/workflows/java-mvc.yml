@@ -80,30 +80,38 @@ jobs:
           java-version: '25'
           cache: maven
           cache-dependency-path: java-web/pom.xml
-      - name: Start from repository root with run.cmd on JDK 25
+      - name: Start with run.cmd only on JDK 25 while port 8080 is occupied
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $out = Join-Path $env:RUNNER_TEMP 'football-out.log'
           $err = Join-Path $env:RUNNER_TEMP 'football-err.log'
-          $p = Start-Process cmd.exe -ArgumentList '/d','/c','run.cmd','-Dfootball.port=8082' -WorkingDirectory $PWD.Path -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
+          $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 8080)
+          $listener.Start()
+          $p = $null
           try {
+            $p = Start-Process cmd.exe -ArgumentList '/d','/c','run.cmd' -WorkingDirectory $PWD.Path -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
             $ok = $false
             foreach ($attempt in 1..120) {
               $p.Refresh()
               if ($p.HasExited) { throw "run.cmd exited with code $($p.ExitCode)" }
               try {
-                $r = Invoke-WebRequest 'http://127.0.0.1:8082/football/' -TimeoutSec 5
+                $log = Get-Content $out -Raw -ErrorAction Stop
+                if ($log -notmatch 'GOALAZO: (http://127\.0\.0\.1:(\d+)/football/)') { Start-Sleep -Seconds 3; continue }
+                $url = $Matches[1]
+                if ([int]$Matches[2] -eq 8080) { throw 'Runner did not avoid occupied port' }
+                $r = Invoke-WebRequest $url -TimeoutSec 5
                 if ($r.StatusCode -eq 200 -and $r.Content.Contains('HỆ THỐNG QUẢN LÝ GIẢI BÓNG ĐÁ') -and $r.Content.Contains('Khám phá') -and $r.Content.Contains('Hệ Thống Quản Lý Giải Bóng Đá')) { $ok = $true; break }
               } catch {}
               Start-Sleep -Seconds 3
             }
             if (!$ok) { throw 'Embedded Tomcat home did not become ready' }
-            $r = Invoke-WebRequest 'http://127.0.0.1:8082/football/api/health' -SkipHttpErrorCheck -TimeoutSec 10
+            $r = Invoke-WebRequest ($url + 'api/health') -SkipHttpErrorCheck -TimeoutSec 10
             if ($r.StatusCode -ne 503) { throw "Expected 503 without SQL Server settings, got $($r.StatusCode)" }
-            Write-Host 'PASS run.cmd from repo root: JSP home 200, UTF-8 header/footer, missing DB health 503'
+            Write-Host 'PASS run.cmd without arguments: occupied 8080 bypassed; JSP home 200, UTF-8 header/footer, missing DB health 503'
           } finally {
-            taskkill /PID $p.Id /T /F 2>$null | Out-Null
+            if ($null -ne $p) { taskkill /PID $p.Id /T /F 2>$null | Out-Null }
+            $listener.Stop()
             Get-Content $out -ErrorAction SilentlyContinue
             Get-Content $err -ErrorAction SilentlyContinue
           }

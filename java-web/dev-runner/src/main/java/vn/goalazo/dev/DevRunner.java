@@ -4,6 +4,8 @@ import org.apache.catalina.Context;
 import org.apache.catalina.startup.Tomcat;
 import org.apache.tomcat.util.scan.StandardJarScanner;
 import java.io.*;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.sql.*;
@@ -20,8 +22,7 @@ public final class DevRunner {
         String mode = args[2];
         if ("init".equals(mode)) { initializeDatabase(project); return; }
         if (!"serve".equals(mode)) throw new IllegalArgumentException("Unknown runner mode.");
-        int port = Integer.parseInt(args[1]);
-        if (port < 1024 || port > 65535) throw new IllegalArgumentException("Choose a port from 1024 to 65535.");
+        int port = selectPort(args[1]);
         Path war = project.resolve("target/football.war");
         if (!Files.isRegularFile(war)) throw new IOException("Missing target/football.war; build the main project first.");
         Path runtime = project.resolve("dev-runner/target/runtime");
@@ -30,7 +31,8 @@ public final class DevRunner {
         Tomcat tomcat = new Tomcat();
         tomcat.setBaseDir(instance.toString());
         tomcat.setPort(port);
-        tomcat.getConnector().setProperty("address", "127.0.0.1");
+        var connector = tomcat.getConnector();
+        connector.setProperty("address", "127.0.0.1");
         tomcat.getHost().setAppBase(instance.resolve("webapps").toString());
         Files.createDirectories(instance.resolve("webapps"));
         tomcat.getHost().setAutoDeploy(false);
@@ -51,13 +53,38 @@ public final class DevRunner {
         Runtime.getRuntime().addShutdownHook(hook);
         try {
             tomcat.start();
+            if (!connector.getState().isAvailable() || connector.getLocalPort() <= 0) {
+                throw new IOException("Tomcat could not listen on port " + port + ". Stop the old server and run again.");
+            }
             if (!context.getState().isAvailable()) throw new IllegalStateException("WAR deployment failed. See Tomcat logs.");
-            System.out.println("\nGOALAZO: http://127.0.0.1:" + port + "/football/");
-            System.out.println("Health:  http://127.0.0.1:" + port + "/football/api/health");
+            System.out.println("\nGOALAZO: http://127.0.0.1:" + connector.getLocalPort() + "/football/");
+            System.out.println("Health:  http://127.0.0.1:" + connector.getLocalPort() + "/football/api/health");
             if (!configured()) System.out.println("SQL Server not configured. Home is available; data pages require DB settings and schema.");
             System.out.println("Press Ctrl+C to stop.");
             tomcat.getServer().await();
         } finally { stop.run(); }
+    }
+
+    /** Prefer the familiar port, then nearby ports; never stop unrelated processes. */
+    private static int selectPort(String requested) throws IOException {
+        if ("auto".equalsIgnoreCase(requested)) {
+            for (int candidate = 8080; candidate <= 8099; candidate++) {
+                try (ServerSocket probe = new ServerSocket()) {
+                    probe.setReuseAddress(false);
+                    probe.bind(new InetSocketAddress("127.0.0.1", candidate));
+                    if (candidate != 8080) System.out.println("Port 8080 is busy or unavailable; using " + candidate + " automatically.");
+                    return candidate;
+                } catch (IOException unavailable) {
+                    // Occupied or reserved by the OS: try the next port.
+                }
+            }
+            // Let the OS assign an ephemeral port if the entire preferred range is unavailable.
+            System.out.println("Ports 8080-8099 are unavailable; selecting an available port automatically.");
+            return 0;
+        }
+        int port = Integer.parseInt(requested);
+        if (port < 1024 || port > 65535) throw new IllegalArgumentException("Choose a port from 1024 to 65535, or auto.");
+        return port;
     }
 
     private static void loadSettings(Path project) throws IOException {

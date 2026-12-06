@@ -7,7 +7,7 @@
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <tomcat.version>10.1.62</tomcat.version>
-    <football.port>8080</football.port>
+    <football.port>auto</football.port>
     <football.mode>serve</football.mode>
   </properties>
   <dependencies>
