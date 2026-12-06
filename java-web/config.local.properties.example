@@ -1,0 +1,9 @@
+# Copy to config.local.properties (ignored by Git). Use only your own DEVELOPMENT database.
+# Local MySQL (database must already exist):
+FOOTBALL_DB_URL=jdbc:mysql://127.0.0.1:3306/khanh_hoa_football_mvc?sslMode=REQUIRED&connectionTimeZone=Asia/Ho_Chi_Minh&connectTimeout=5000&socketTimeout=10000
+FOOTBALL_DB_USER=football_app
+FOOTBALL_DB_PASSWORD=
+# Cloud: use the provider's hostname, port and assigned database; sslMode=VERIFY_IDENTITY
+# Configure the provider CA/truststore if required. Do not put passwords in JDBC URLs.
+# Java properties: literal backslashes in passwords must be escaped as double backslashes.
+# Environment variables take precedence. For external Tomcat use environment variables.
