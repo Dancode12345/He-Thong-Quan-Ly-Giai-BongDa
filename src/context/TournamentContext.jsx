@@ -1,19 +1,14 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { initialTournamentData } from '../data/mockData';
 import { calculateStandings, getNextMatch } from '../utils/standings';
-import { mergeBackendData, logoPath, slugify, normalizeName, parseNonnegativeInt, validateMatchResult } from '../utils/teamData';
+import { mergeBackendData, logoPath, slugify, parseNonnegativeInt, validateMatchResult } from '../utils/teamData';
 
-const STORAGE_KEY = 'tnhssv-football-portal';
+import { STORAGE_KEY, readTournamentStorage } from '../utils/tournamentStorage';
 const TournamentContext = createContext(null);
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 const readStoredData = () => {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (saved && Array.isArray(saved.teams) && Array.isArray(saved.matches) && Array.isArray(saved.news) && Array.isArray(saved.regulations) && saved.tournament) {
-      return { ...saved, teams: saved.teams.map(team => ({ ...team, logo: logoPath(team.logo), players: Array.isArray(team.players) ? team.players : [] })) };
-    }
-  } catch (error) { console.warn('Không đọc được dữ liệu trình duyệt:', error.message); }
-  return initialTournamentData;
+  try { return readTournamentStorage(localStorage, initialTournamentData); }
+  catch (error) { console.warn('Không đọc được dữ liệu trình duyệt:', error.message); return initialTournamentData; }
 };
 const makeId = prefix => `${prefix}-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
 
@@ -63,7 +58,7 @@ export function TournamentProvider({ children }) {
   const addTeam = team => {
     const id = slugify(team.shortName), name = team.name.trim(), shortName = team.shortName.trim().toUpperCase();
     if (!id || !name) return { ok: false, error: 'Vui lòng nhập tên và mã đội hợp lệ.' };
-    if (data.teams.some(t => t.id === id || normalizeName(t.name) === normalizeName(name))) return { ok: false, error: 'Tên hoặc mã đội đã tồn tại.' };
+    if (data.teams.some(t => t.id === id || slugify(t.name) === slugify(name))) return { ok: false, error: 'Tên hoặc mã đội đã tồn tại.' };
     setData(current => ({ ...current, teams: [...current.teams, { ...team, id, name, shortName, logo: logoPath(team.logo), group: team.group || 'A', color: team.color || '#17A964', players: [] }] }));
     return { ok: true };
   };
