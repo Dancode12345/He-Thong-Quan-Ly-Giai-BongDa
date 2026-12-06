@@ -6,10 +6,14 @@ import java.sql.SQLException;
 
 public final class Database {
     private Database() {}
+    private static String setting(String key) {
+        String value = System.getenv(key);
+        return value != null && !value.isBlank() ? value : System.getProperty(key);
+    }
     public static Connection open() throws SQLException {
-        String url = System.getenv("FOOTBALL_DB_URL");
-        String user = System.getenv("FOOTBALL_DB_USER");
-        String password = System.getenv("FOOTBALL_DB_PASSWORD");
+        String url = setting("FOOTBALL_DB_URL");
+        String user = setting("FOOTBALL_DB_USER");
+        String password = setting("FOOTBALL_DB_PASSWORD");
         if (url == null || !url.startsWith("jdbc:mysql:") || user == null || user.isBlank() || password == null || password.isBlank()) {
             throw new SQLException("Configure FOOTBALL_DB_URL, FOOTBALL_DB_USER and FOOTBALL_DB_PASSWORD.");
         }

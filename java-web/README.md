@@ -2,50 +2,45 @@
 
 Nền tảng phát triển chung của nhóm Web Nhà Làm, tách khỏi bản React/Node/SQLite ở thư mục gốc. Đây là bản nền đọc dữ liệu thật từ MySQL, không phải sản phẩm đã hoàn thành 36 module.
 
-## 1. Môi trường thống nhất
+## 1. Chạy nhanh (Windows)
 
-- JDK 17 trở lên; Maven 3.9.x.
-- Apache Tomcat 10.1.x (Jakarta Servlet 6.0/JSP 3.1), dùng bản vá còn được hỗ trợ. Không dùng Tomcat 9 hoặc import javax.servlet.
-- MySQL Server 8.4 LTS; có thể dùng MySQL Workbench để thực thi SQL.
-- Connector/J được khai báo trong pom.xml. Không cần Node.js để chạy Java MVC.
+Chỉ cần Git, JDK 17 trở lên và Internet cho lần tải thư viện đầu tiên. Maven Wrapper 3.3.4 tải Maven 3.9.16, Tomcat nhúng 10.1.62 chạy JSP/Servlet; không cần cài Maven, Tomcat hay Node.js riêng.
 
-## 2. Tạo dữ liệu phát triển
-
-Mỗi thành viên tạo MySQL **riêng trên máy mình**. Không dùng chung mật khẩu root qua GitHub.
-Trong MySQL Workbench, kết nối bằng tài khoản có quyền tạo database và chạy lần lượt:
-1. sql/01_schema.sql: tạo database khanh_hoa_football_mvc và 21 bảng, không DROP.
-2. sql/02_seed_demo.sql: tạo 1 giải, 1 mùa, 2 bảng, 10 đội, 1 trận demo, tin tức và điều lệ. Chạy lại theo thứ tự không xóa/ghi đè dữ liệu đang có.
-3. sql/03_verify.sql: kiểm tra số bảng, dữ liệu mẫu và các đội.
-4. Tạo tài khoản MySQL riêng cho ứng dụng. Khi phát triển, chỉ cấp SELECT, INSERT, UPDATE, DELETE cho database này; không cấp CREATE/DROP hay quyền hệ thống. Thao tác quản trị schema dùng tài khoản quản trị riêng. Tách quyền audit khi triển khai chính thức.
-
-Ví dụ (thay mật khẩu bằng mật khẩu mạnh tự đặt; chạy trong Workbench, không lưu vào repo):
-~~~sql
-CREATE USER 'football_app'@'localhost' IDENTIFIED BY 'THAY_MAT_KHAU_RIENG';
-GRANT SELECT, INSERT, UPDATE, DELETE ON khanh_hoa_football_mvc.* TO 'football_app'@'localhost';
-~~~
-Nếu user đã tồn tại, không tạo lại; đặt lại mật khẩu một cách chủ động nếu cần. Không dùng chuỗi mật khẩu ví dụ thật.
-
-## 3. Build và chạy trên Windows
-
-Từ thư mục repository:
+Từ thư mục gốc của repository (ví dụ D:\Football-MVC):
 ~~~powershell
-cd java-web
-java -version
-mvn -version
-mvn clean verify
+.\run.cmd
 ~~~
-WAR tạo tại target/football.war. Đặt CATALINA_HOME trỏ tới Tomcat 10.1 đã giải nén, ví dụ D:\apache-tomcat-10.1.x.
-Mở PowerShell, đặt biến trong cùng cửa sổ khởi động Tomcat (không commit mật khẩu):
+Hoặc từ java-web cũng chạy .\run.cmd. Website: http://localhost:8080/football/. Dừng bằng Ctrl+C. Nếu cổng bận: .\run.cmd -Dfootball.port=8081.
+Lệnh tự build, test và chạy; sau khi sửa Java/JSP, dừng rồi chạy lại để build WAR mới. Linux/macOS: cd java-web && ./run.sh. Chỉ build/test trên Windows: cd java-web rồi .\mvnw.cmd clean verify.
+
+Trang chủ chạy được chưa cần MySQL, nhưng các trang dữ liệu và health trả 503 cho tới khi có DB hợp lệ.
+
+## 2. Kết nối MySQL một lần
+
+Mỗi người có một database phát triển riêng; MySQL 8.4 LTS local hoặc cloud. Không dùng chung root, không ghi mật khẩu lên GitHub.
+Tạo database trống (ví dụ khanh_hoa_football_mvc) qua dashboard nhà cung cấp hoặc bằng tài khoản MySQL có quyền tạo database. Tạo user riêng và cấp quyền trên database đó.
+
+Từ thư mục gốc repository:
 ~~~powershell
-$env:FOOTBALL_DB_URL = 'jdbc:mysql://127.0.0.1:3306/khanh_hoa_football_mvc?sslMode=REQUIRED&connectionTimeZone=Asia/Ho_Chi_Minh&connectTimeout=5000&socketTimeout=10000'
-$env:FOOTBALL_DB_USER = 'football_app'
-$secret = Read-Host 'MySQL password' -AsSecureString
-$env:FOOTBALL_DB_PASSWORD = [System.Net.NetworkCredential]::new('', $secret).Password
-Copy-Item .\target\football.war "$env:CATALINA_HOME\webapps\football.war"
-& "$env:CATALINA_HOME\bin\catalina.bat" run
+Copy-Item .\java-web\config.local.properties.example .\java-web\config.local.properties
+code .\java-web\config.local.properties
 ~~~
-Dùng SSL REQUIRED cho kết nối MySQL cục bộ; nếu đưa lên máy chủ, dùng VERIFY_IDENTITY với CA và hostname đúng. Đừng tắt xác minh TLS trên mạng công khai.
-Nếu Tomcat đang chạy từ IDE hoặc Windows Service, biến môi trường phải cấu hình cho chính tiến trình Tomcat đó. Dừng Tomcat trước khi thay WAR. Nếu cổng 8080 bận, đổi cổng Tomcat hoặc dừng ứng dụng đang dùng cổng.
+Chỉ chạy Copy-Item nếu chưa có file config. Nhập JDBC URL, username và password của database riêng vào file config.local.properties, đã được Git ignore. Biến môi trường FOOTBALL_DB_URL, FOOTBALL_DB_USER, FOOTBALL_DB_PASSWORD được ưu tiên hơn file. Không chứa mật khẩu trong URL. Với Java properties, ký tự backslash cần ghi thành hai backslash.
+
+- Local: JDBC URL ví dụ có sẵn trong file mẫu.
+- Cloud: nhập hostname/port/tên database nhà cung cấp cấp, dùng sslMode=VERIFY_IDENTITY và CA/truststore theo nhà cung cấp. Không tắt xác minh TLS trên mạng công khai.
+
+Khởi tạo 21 bảng và seed demo bằng JDBC, không cần Workbench:
+~~~powershell
+.\setup-db.cmd
+~~~
+Lệnh yêu cầu xác nhận và chỉ chạy trong database đã chọn trong URL (bỏ qua CREATE DATABASE/USE trong SQL). Tài khoản chạy setup cần quyền tạo bảng, index, tham chiếu FK và ghi dữ liệu. Chạy setup bằng tài khoản phát triển có quyền phù hợp; dùng tài khoản ít quyền hơn cho ứng dụng sau khi khởi tạo. Không chạy setup với database production. Có thể chạy lại trên schema v1 sạch mà không reset dữ liệu. Sau đó chạy .\run.cmd.
+
+Nếu thích dùng MySQL Workbench, có thể chạy sql/01_schema.sql, sql/02_seed_demo.sql, sql/03_verify.sql theo thứ tự; khi chạy cloud với tên database khác, thay CREATE DATABASE/USE phù hợp hoặc dùng setup-db.cmd. SQL chưa hỗ trợ migration từ schema khác, không xóa bảng đã tồn tại.
+
+## 3. Deploy bằng Tomcat độc lập (tùy chọn)
+
+Maven Wrapper vẫn đóng gói java-web/target/football.war, tương thích Tomcat 10.1. Đặt WAR vào webapps, cấu hình các biến môi trường FOOTBALL_DB_* cho tiến trình Tomcat rồi chạy catalina. Không cần dev-runner khi deploy. Dev-runner chỉ bind 127.0.0.1, không dùng để phục vụ production.
 
 ## 4. Kiểm thử nền tảng
 

@@ -99,6 +99,8 @@ git merge --ff-only origin/develop-java-mvc
 ~~~
 Lệnh merge --ff-only sẽ dừng nếu có commit riêng. Khi đó trao đổi nhóm trưởng để merge thường và giải quyết xung đột; không force push. Thay tên nhánh bằng nhánh được phân công.
 
+Sau khi đồng bộ, dùng .\run.cmd từ thư mục gốc để build/test/chạy. Xem java-web/README.md để cấu hình và khởi tạo DB riêng.
+
 ## Quy ước tránh xung đột
 
 - Mỗi người tạo model/{package}, dao/{package}, service/{package}, controller/{package} và WEB-INF/views/{package}. Không tự sửa phần của người khác.
@@ -108,7 +110,7 @@ Lệnh merge --ff-only sẽ dừng nếu có commit riêng. Khi đó trao đổi
 - Kết quả trận, diễn biến, cập nhật tiếp nhánh, biên bản và các cập nhật liên quan cần transaction, khóa phù hợp, validate liên kết cùng mùa/cùng đội.
 - Đặc biệt: audit_logs phải append-only, cần tài khoản DB/quyền và service riêng; schema hiện tạo bảng chưa thực thi append-only. Không log password, session token, giấy tờ cá nhân.
 - Không commit target/, dữ liệu MySQL, mật khẩu, file giấy tờ, .env, server/goalazo.db hoặc mã ngoài phạm vi.
-- Viết ít nhất test hợp lệ, không hợp lệ và phân quyền cho từng nghiệp vụ. Chạy mvn clean verify trước PR. Nếu test không chạy được, ghi rõ trong PR.
+- Viết ít nhất test hợp lệ, không hợp lệ và phân quyền cho từng nghiệp vụ. Chạy .\mvnw.cmd clean verify (từ java-web) trước PR. Nếu test không chạy được, ghi rõ trong PR.
 - Nội dung PR: mã module, chức năng, file/SQL ảnh hưởng, bằng chứng test, ảnh minh họa nếu có, ràng buộc còn thiếu.
 
 ~~~powershell
