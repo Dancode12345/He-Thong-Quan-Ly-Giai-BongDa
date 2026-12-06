@@ -1,0 +1,5 @@
+<c:if test="${scoped and not empty seasons}">
+<form method="get" action="<c:url value='${pagePath}'/>" class="filter">
+<label for="season">Mùa giải</label><select name="season" id="season">
+<c:forEach items="${seasons}" var="s"><option value="<c:out value='${s.id}'/>" <c:if test="${s.id == selectedSeason}">selected</c:if>><c:out value="${s.label}"/></option></c:forEach>
+</select><button type="submit">Xem dữ liệu</button></form></c:if>

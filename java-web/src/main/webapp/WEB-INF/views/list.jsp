@@ -1,12 +1,14 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ include file="header.jspf" %>
-<section><p class="eyebrow">TRA CỨU DỮ LIỆU MYSQL</p><h1><c:out value="${title}"/></h1><p><c:out value="${description}"/></p>
-<c:if test="${scoped and not empty seasons}">
-<form method="get" action="<c:url value='${pagePath}'/>" class="filter">
-<label for="season">Mùa giải</label><select name="season" id="season">
-<c:forEach items="${seasons}" var="s"><option value="<c:out value='${s.id}'/>" <c:if test="${s.id == selectedSeason}">selected</c:if>><c:out value="${s.label}"/></option></c:forEach>
-</select><button type="submit">Xem dữ liệu</button></form></c:if>
+<section class="page-banner"><p class="eyebrow">GOALAZO · BÓNG ĐÁ KHÁNH HÒA</p><h1><c:out value="${title}"/></h1><p><c:out value="${description}"/></p></section>
+<%@ include file="season-filter.jspf" %>
 <c:choose><c:when test="${empty rows}"><div class="empty">Chưa có dữ liệu công bố.</div></c:when>
-<c:otherwise><p class="count">Số bản ghi: <c:out value="${rows.size()}"/> (tối đa 500)</p><div class="table-wrap"><table><thead><tr><c:forEach items="${headers}" var="h"><th scope="col"><c:out value="${h}"/></th></c:forEach></tr></thead>
-<tbody><c:forEach items="${rows}" var="row"><tr><c:forEach items="${row}" var="cell"><td><c:out value="${cell}"/></td></c:forEach></tr></c:forEach></tbody></table></div></c:otherwise></c:choose></section>
+<c:otherwise><p class="count">Số bản ghi: <c:out value="${rows.size()}"/> (tối đa 500)</p>
+<c:choose>
+<c:when test="${pagePath eq '/teams'}"><div class="team-grid"><c:forEach items="${rows}" var="row"><article class="team-card"><div class="team-art"><span class="pill lime"><c:out value="${row[1]}"/></span><img src="<c:url value="${'/assets/v1/teams/'.concat(empty teamLogos[row[1]] ? 'default.svg' : teamLogos[row[1]])}"/>" alt="" loading="lazy" width="110" height="110"></div><div class="card-body"><h2><c:out value="${row[0]}"/></h2><span class="tag">Bảng <c:out value="${row[2]}"/></span><p class="muted">Địa phương: <c:out value="${row[3]}"/></p></div></article></c:forEach></div></c:when>
+<c:when test="${pagePath eq '/results' or pagePath eq '/fixtures'}"><div class="fixture-grid"><c:forEach items="${rows}" var="row"><article class="fixture-card"><c:choose><c:when test="${pagePath eq '/results'}"><span class="tag">Đã kết thúc · <c:out value="${row[3]}"/></span><div class="match-grid"><strong><c:out value="${row[0]}"/></strong><span class="score"><c:out value="${row[1]}"/></span><strong><c:out value="${row[2]}"/></strong></div></c:when>
+<c:otherwise><span class="tag"><c:out value="${row[0]}"/> · <c:out value="${row[5]}"/></span><div class="match-grid"><strong><c:out value="${row[1]}"/></strong><span class="score">vs</span><strong><c:out value="${row[2]}"/></strong></div><p class="muted"><c:out value="${row[3]}"/> · <c:out value="${row[4]}"/></p></c:otherwise></c:choose></article></c:forEach></div></c:when>
+<c:when test="${pagePath eq '/news' or pagePath eq '/regulations'}"><div class="news-grid"><c:forEach items="${rows}" var="row"><article class="news-card"><c:if test="${pagePath eq '/news'}"><img src="<c:url value='/assets/v1/field.jpg'/>" alt="Ảnh minh họa giải đấu" loading="lazy"></c:if><div class="card-body"><span class="pill lime"><c:out value="${row[1]}"/></span><p class="muted"><c:out value="${row[2]}"/></p><h2><c:out value="${row[0]}"/></h2><p class="article-content"><c:out value="${row[3]}"/></p></div></article></c:forEach></div></c:when>
+<c:otherwise><div class="table-wrap"><table><thead><tr><c:forEach items="${headers}" var="h"><th scope="col"><c:out value="${h}"/></th></c:forEach></tr></thead><tbody><c:forEach items="${rows}" var="row"><tr><c:forEach items="${row}" var="cell"><td><c:out value="${cell}"/></td></c:forEach></tr></c:forEach></tbody></table></div></c:otherwise>
+</c:choose></c:otherwise></c:choose>
 <%@ include file="footer.jspf" %>

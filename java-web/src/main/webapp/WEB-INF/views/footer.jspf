@@ -1,1 +1,5 @@
-</main><footer class="wrap foot">Web Nhà Làm · Nền tảng Java MVC · Dữ liệu phát triển, chưa phải hệ thống chính thức.</footer></body></html>
+</main><footer class="foot"><div class="wrap footer-grid">
+<div><strong>GOALAZO · Bóng đá Khánh Hòa</strong><p>Cổng thông tin lịch thi đấu, kết quả và điều lệ. Dự án học tập môn Lập trình Web.</p></div>
+<div><strong>Thông tin giải đấu</strong><a href="<c:url value='/competitions'/>">Giải đấu và mùa giải</a><a href="<c:url value='/regulations'/>">Điều lệ</a></div>
+<div><strong>Tra cứu</strong><a href="<c:url value='/fixtures'/>">Lịch thi đấu</a><a href="<c:url value='/results'/>">Kết quả</a></div>
+</div><div class="wrap footer-bottom">GOALAZO · Dữ liệu minh họa được quản lý trên SQL Server</div></footer></body></html>

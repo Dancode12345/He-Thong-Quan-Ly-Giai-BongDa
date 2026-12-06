@@ -18,6 +18,7 @@ public abstract class BaseReadServlet extends HttpServlet {
         this.title=title; this.description=description; this.headers=headers; this.sql=sql; this.scoped=scoped;
     }
     @Override protected final void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        req.setAttribute("teamLogos", vn.goalazo.service.TeamLogos.BY_CODE);
         req.setAttribute("title", title);
         req.setAttribute("description", description);
         req.setAttribute("headers", headers);

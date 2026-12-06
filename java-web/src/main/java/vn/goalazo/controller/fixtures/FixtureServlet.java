@@ -8,6 +8,6 @@ import java.util.List;
 @WebServlet("/fixtures")
 public final class FixtureServlet extends BaseReadServlet {
     public FixtureServlet() {
-        super("Lịch thi đấu", "Lịch đọc từ MySQL. MOD-04 sẽ bổ sung chia bảng, sinh lịch và phân công trọng tài.", List.of("Vòng", "Đội nhà", "Đội khách", "Thời gian", "Sân", "Trạng thái"), FixtureDao.PUBLIC_LIST, true);
+        super("Lịch thi đấu", "Theo dõi lịch và trạng thái các trận đấu theo mùa giải.", List.of("Vòng", "Đội nhà", "Đội khách", "Thời gian", "Sân", "Trạng thái"), FixtureDao.PUBLIC_LIST, true);
     }
 }

@@ -2,7 +2,19 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <!DOCTYPE html>
 <html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GOALAZO | Bóng đá Khánh Hòa</title><link rel="stylesheet" href="<c:url value='/assets/app.css'/>"></head>
-<body><header class="top"><div class="wrap brand">GOALAZO <span>Hệ thống quản lý giải bóng đá tỉnh Khánh Hòa</span></div>
-<nav class="wrap nav"><a href="<c:url value='/home'/>">Trang chủ</a><a href="<c:url value='/competitions'/>">Giải đấu</a><a href="<c:url value='/teams'/>">Đội bóng</a><a href="<c:url value='/fixtures'/>">Lịch đấu</a><a href="<c:url value='/results'/>">Kết quả</a><a href="<c:url value='/statistics'/>">Thống kê</a><a href="<c:url value='/news'/>">Tin tức</a><a href="<c:url value='/regulations'/>">Điều lệ</a></nav></header>
-<main class="wrap">
+<title><c:out value="${empty title ? 'GOALAZO' : title}"/> | Bóng đá Khánh Hòa</title>
+<link rel="icon" href="<c:url value='/assets/v1/brand.jpg'/>"><link rel="stylesheet" href="<c:url value='/assets/app.css'/>"></head>
+<body><a class="skip" href="#main">Đến nội dung</a><header class="top"><div class="wrap brand-row">
+<a class="brand" href="<c:url value='/home'/>"><img src="<c:url value='/assets/v1/brand.jpg'/>" width="52" height="52" alt="Logo giải đấu">
+<span><strong>HỆ THỐNG QUẢN LÝ GIẢI BÓNG ĐÁ TỈNH KHÁNH HÒA</strong><small>GOALAZO · Cổng thông tin giải đấu</small></span></a>
+<span class="brand-mark">⚽ GOALAZO</span></div>
+<nav class="wrap nav" aria-label="Điều hướng chính">
+<a class="${pagePath eq '/home' ? 'active' : ''}" href="<c:url value='/home'/>">Trang chủ</a>
+<a class="${pagePath eq '/competitions' ? 'active' : ''}" href="<c:url value='/competitions'/>">Giải đấu</a>
+<a class="${pagePath eq '/teams' ? 'active' : ''}" href="<c:url value='/teams'/>">Đội bóng</a>
+<a class="${pagePath eq '/fixtures' ? 'active' : ''}" href="<c:url value='/fixtures'/>">Lịch đấu</a>
+<a class="${pagePath eq '/results' ? 'active' : ''}" href="<c:url value='/results'/>">Kết quả</a>
+<a class="${pagePath eq '/statistics' ? 'active' : ''}" href="<c:url value='/statistics'/>">Thống kê</a>
+<a class="${pagePath eq '/news' ? 'active' : ''}" href="<c:url value='/news'/>">Tin tức</a>
+<a class="${pagePath eq '/regulations' ? 'active' : ''}" href="<c:url value='/regulations'/>">Điều lệ</a>
+</nav></header><main class="wrap" id="main">
