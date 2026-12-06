@@ -8,11 +8,11 @@ public final class HomeDao {
     private final ReadDao read = new ReadDao();
     public List<List<String>> featured(long season) throws SQLException {
         return read.select("""
-            SELECT TOP (1) h.name,COALESCE(h.short_name,''),a.name,COALESCE(a.short_name,''),
+            SELECT TOP (60) h.name,COALESCE(h.short_name,''),a.name,COALESCE(a.short_name,''),
                 CASE WHEN m.home_score IS NULL OR m.away_score IS NULL THEN N'vs' ELSE CONCAT(m.home_score,' - ',m.away_score) END,
                 CASE m.status WHEN 'live' THEN N'Đang diễn ra' WHEN 'finished' THEN N'Đã kết thúc' ELSE N'Lịch thi đấu' END,
                 CONVERT(nvarchar(10),m.scheduled_at,103)+N' '+LEFT(CONVERT(nvarchar(8),m.scheduled_at,108),5),
-                COALESCE(v.name,N'Chưa công bố sân')
+                COALESCE(v.name,N'Chưa công bố sân'),m.status,CAST(m.home_score AS nvarchar(20)),CAST(m.away_score AS nvarchar(20))
             FROM dbo.matches m JOIN dbo.teams h ON h.team_id=m.home_team_id AND h.status='approved'
             JOIN dbo.teams a ON a.team_id=m.away_team_id AND a.status='approved'
             LEFT JOIN dbo.venues v ON v.venue_id=m.venue_id
@@ -21,6 +21,35 @@ public final class HomeDao {
                           WHEN m.status='finished' THEN 2 ELSE 3 END,
                      CASE WHEN m.status='upcoming' THEN m.scheduled_at END ASC,
                      m.scheduled_at DESC,m.match_id DESC
+            """,season);
+    }
+    public List<List<String>> summary(long season) throws SQLException {
+        return read.select("""
+            WITH selected AS (SELECT season_id FROM dbo.seasons WHERE season_id=?)
+            SELECT
+              (SELECT COUNT_BIG(*) FROM dbo.teams t JOIN selected s ON t.season_id=s.season_id WHERE t.status='approved'),
+              COUNT_BIG(m.match_id),
+              COUNT_BIG(CASE WHEN m.status='finished' THEN 1 END),
+              COALESCE(SUM(CASE WHEN m.status='finished' THEN CONVERT(bigint,m.home_score)+m.away_score ELSE CONVERT(bigint,0) END),0)
+            FROM selected s LEFT JOIN dbo.matches m ON m.season_id=s.season_id AND m.status<>'cancelled'
+            LEFT JOIN dbo.teams h ON h.team_id=m.home_team_id
+            LEFT JOIN dbo.teams a ON a.team_id=m.away_team_id
+            WHERE (h.team_id IS NULL OR h.status='approved') AND (a.team_id IS NULL OR a.status='approved')
+            """,season);
+    }
+    public List<List<String>> clubs(long season) throws SQLException {
+        return read.select("""
+            SELECT t.name,t.short_name,COALESCE(g.name,N'Không phân bảng') FROM dbo.teams t
+            LEFT JOIN dbo.[groups] g ON g.group_id=t.group_id
+            WHERE t.season_id=? AND t.status='approved' ORDER BY g.sort_order,t.name
+            """,season);
+    }
+    public List<List<String>> seasonInfo(long season) throws SQLException {
+        return read.select("""
+            SELECT c.name,s.name,c.organizer,CASE s.format WHEN 'groups' THEN N'Chia bảng' ELSE N'Vòng tròn' END,
+            CASE s.status WHEN 'ongoing' THEN N'Đang diễn ra' WHEN 'finished' THEN N'Đã kết thúc' ELSE N'Sắp diễn ra' END,
+            CONVERT(nvarchar(10),s.start_date,103),CONVERT(nvarchar(10),s.end_date,103)
+            FROM dbo.seasons s JOIN dbo.competitions c ON s.competition_id=c.competition_id WHERE s.season_id=?
             """,season);
     }
     public List<List<String>> news(long season) throws SQLException {

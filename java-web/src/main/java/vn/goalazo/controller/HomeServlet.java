@@ -27,7 +27,14 @@ public final class HomeServlet extends HttpServlet {
             if (selected!=null) {
                 for (SeasonOption s:seasons) if(s.getId()==selected) req.setAttribute("seasonLabel",s.getLabel());
                 HomeDao dao=new HomeDao();
+                var info=dao.seasonInfo(selected);
+                if(!info.isEmpty()) req.setAttribute("seasonInfo",info.get(0));
+                var summary=dao.summary(selected);
+                if(!summary.isEmpty()) req.setAttribute("summary",summary.get(0));
+                req.setAttribute("clubs",dao.clubs(selected));
                 var featured=dao.featured(selected);
+                req.setAttribute("scoreRail",featured);
+                req.setAttribute("homeScorers",new vn.goalazo.dao.ReadDao().select(vn.goalazo.dao.statistics.StatisticsDao.PUBLIC_LIST,selected).stream().limit(3).toList());
                 if(!featured.isEmpty()) req.setAttribute("featured",featured.get(0));
                 req.setAttribute("homeNews",dao.news(selected));
                 req.setAttribute("groupStandings",dao.standings(selected));

@@ -29,6 +29,7 @@ public abstract class BaseReadServlet extends HttpServlet {
             Long selected = scoped ? SeasonSelection.select(req.getParameter("season"), seasons) : null;
             req.setAttribute("seasons", seasons);
             req.setAttribute("selectedSeason", selected);
+            if(selected!=null) for(SeasonOption s:seasons) if(s.getId()==selected) req.setAttribute("seasonLabel",s.getLabel());
             req.setAttribute("rows", scoped && selected == null ? List.of() : new ReadDao().select(sql, selected));
             req.getRequestDispatcher("/WEB-INF/views/list.jsp").forward(req, resp);
         } catch (IllegalArgumentException e) {

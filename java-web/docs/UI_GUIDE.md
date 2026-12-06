@@ -1,7 +1,6 @@
-# Giao diện dùng chung V1 (JSP)
-Khôi phục palette, logo, thẻ trận, bảng tin, đội bóng và bố cục bảng xếp hạng từ bản React V1. Không dùng React runtime, mock data, CDN hoặc localStorage cho Java MVC. Ảnh/logo được sao chép bằng cùng Git blob từ public/logodoi/BTT.jpg, public/gallery/10doi.jpg, public/LOGO_NEW. Ảnh bài viết hiện là ảnh minh họa dùng chung; upload và quản lý ảnh thuộc các module sau.
-- JSP: dùng header.jspf, footer.jspf, season-filter.jspf và assets/app.css. Dùng c:url, c:out cho URL và dữ liệu động. Không thêm script inline hoặc HTML thô từ DB.
-- Các route public giữ nguyên. Trang chủ chọn mùa công khai, truy vấn SQL Server qua HomeDao, hiển thị dữ liệu trống khi chưa có DB. Bảng xếp hạng là tạm tính; đối đầu, xử phạt và tiêu chí chính thức thuộc MOD-05.
-- Ảnh đội dựa trên mã đội allowlist trong TeamLogos; mã mới dùng logo mặc định đến khi MOD-02 có upload an toàn.
-- Không sao chép video lớn, dữ liệu cá nhân hoặc thông tin liên hệ không được xác nhận.
-- Không thay đổi schema trong giai đoạn giao diện. Các thành viên thêm view theo package của mình; không tự sửa layout chung.
+# Frontend JSP — thiết kế đồ án chuyên ngành
+Reference: Dancode12345/Do-An-Chuyen-Nganh, develop @ 3c109af07109e41c5c9dd24a8bb0657f15c0ed15.
+- Sử dụng CSS thiết kế gốc (loại bỏ Tailwind build directives, đổi URL tài nguyên về local), CSS tin tức/điều lệ, logo WebP, stadium SVG và CSS adapter cho JSP.
+- Navbar responsive, thanh chọn mùa, score rail, slider ba slide, shortcut, tin nổi bật, chỉ số, bảng xếp hạng tạm tính, ghi bàn và dải đội bóng. JS local, hỗ trợ reduced motion, tạm dừng khi hover/focus. Lọc danh sách trong trình duyệt trên tối đa 500 bản ghi đã tải. Không dùng Node/React, CDN hay dữ liệu giả.
+- Giữ route public, SQL Server 21 bảng, bộ lọc read-only. Bổ sung truy vấn chỉ đọc cho các view model trang chủ (tối đa 60 trận, 3 tin), không mở thao tác ghi hoặc thay đổi schema. Nút Đăng nhập bị disable cho đến khi auth được tích hợp.
+- Giao diện tham chiếu gần nhất trong phạm vi dữ liệu hiện có; không sao chép dữ liệu, video, chức năng CRUD, sơ đồ knockout, champion, chi tiết cầu thủ/đội/trận hoặc quản trị khi module chưa có. Tin chưa có ảnh dùng placeholder đúng kiểu portal, không bịa ảnh.

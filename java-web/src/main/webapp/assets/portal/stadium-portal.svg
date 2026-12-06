@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 720" preserveAspectRatio="xMidYMid slice">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#071329"/><stop offset=".66" stop-color="#173b45"/><stop offset="1" stop-color="#12623d"/></linearGradient>
+ <linearGradient id="grass" x2="0" y2="1"><stop stop-color="#14523b"/><stop offset="1" stop-color="#0a332c"/></linearGradient>
+ <radialGradient id="lamp"><stop stop-color="#f5fff3" stop-opacity=".95"/><stop offset=".08" stop-color="#ddffcd" stop-opacity=".8"/><stop offset=".35" stop-color="#adf6bb" stop-opacity=".19"/><stop offset="1" stop-color="#adf6bb" stop-opacity="0"/></radialGradient>
+ <pattern id="crowd" width="18" height="13" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.3" fill="#d6e4d7" opacity=".38"/><circle cx="12" cy="9" r="1.4" fill="#87ad9b" opacity=".32"/><path d="M6 12h3" stroke="#95bdac" opacity=".25"/></pattern>
+ <linearGradient id="beam" x1=".5" y1="0" x2=".5" y2="1"><stop stop-color="#e3ffed" stop-opacity=".19"/><stop offset="1" stop-color="#e3ffed" stop-opacity="0"/></linearGradient>
+</defs>
+<path fill="url(#sky)" d="M0 0h1600v720H0z"/>
+<path d="M0 238Q800 80 1600 238V360Q800 230 0 360Z" fill="#10283b" stroke="#537b77" stroke-width="3" opacity=".8"/>
+<path d="M0 271Q800 114 1600 271V344Q800 210 0 344Z" fill="url(#crowd)"/>
+<path d="M0 348Q800 238 1600 348V399Q800 321 0 399Z" fill="#091a28" stroke="#597b74" stroke-opacity=".35" stroke-width="4"/>
+<path d="M0 380Q800 319 1600 380V720H0Z" fill="url(#grass)"/>
+<g opacity=".2" fill="#56a56f"><path d="M730 385h90l180 335H850Z"/><path d="M940 385h75l440 335h-170Z"/><path d="M515 385h75L360 720H170Z"/><path d="M1150 385h70l380 205v130h-55Z"/></g>
+<g fill="none" stroke="#cdebd3" stroke-width="2.5" opacity=".4"><path d="M145 405H1455L1775 702H-175Z"/><path d="M800 405v297"/><ellipse cx="800" cy="540" rx="148" ry="48"/><path d="M230 405l-95 116h306l54-116m870 0l95 116h-306l-54-116"/><path d="M172 456h155m946 0h155"/></g>
+<g fill="url(#beam)"><path d="M230 110l-200 480h610Z"/><path d="M1370 110L970 590h620Z"/></g>
+<g stroke="#76948e" stroke-width="7" opacity=".7"><path d="M230 130v218M1370 130v218"/></g>
+<g fill="url(#lamp)"><circle cx="230" cy="112" r="240"/><circle cx="1370" cy="112" r="240"/></g>
+<g fill="#e2fbed"><rect x="178" y="93" width="104" height="26" rx="4" opacity=".8"/><rect x="1318" y="93" width="104" height="26" rx="4" opacity=".9"/></g>
+<g stroke="#8caf9d" stroke-opacity=".35"><path d="M188 93v26m17-26v26m17-26v26m17-26v26m17-26v26m17-26v26M1328 93v26m17-26v26m17-26v26m17-26v26m17-26v26m17-26v26"/></g>
+</svg>
