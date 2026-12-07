@@ -11,7 +11,7 @@ for attempt in $(seq 1 60); do
 done
 test "$ready" = 1
 cat /tmp/football-health.json
-python -c 'import json; d=json.load(open("/tmp/football-health.json")); assert d["status"]=="ok" and d["tables"]==21, d'
+python -c 'import json; d=json.load(open("/tmp/football-health.json")); assert d["status"]=="ok" and d["tables"]==23 and d["expectedTables"]==23 and d["competitionProfile"] and d["resultReview"], d'
 for route in home competitions teams fixtures results statistics news regulations; do
   code=$(curl -sS --max-time 30 -D "/tmp/football-$route.headers" -o "/tmp/football-$route.html" -w '%{http_code}' "$base/$route")
   echo "GET /$route => $code"
@@ -72,6 +72,11 @@ grep -Fq 'name="csrf"' /tmp/football-check.html
 check_status 403 POST '/login'
 check_status 403 GET '/account/password'
 check_status 403 GET '/manage/system'
+check_status 200 GET '/standings'
+grep -Fq 'Bảng xếp hạng chính thức' /tmp/football-check.html
+grep -Fq 'FC Phố Biển Nha Trang' /tmp/football-check.html
+check_status 403 GET '/manage/results'
+check_status 403 GET '/manage/discipline'
 if [ -n "${FOOTBALL_BOOTSTRAP_PASSWORD:-}" ]; then
   python3 "$(dirname "$0")/auth-smoke.py" "$base"
 fi

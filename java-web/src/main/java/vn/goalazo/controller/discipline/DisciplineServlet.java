@@ -14,7 +14,7 @@ public final class DisciplineServlet extends HttpServlet {
     private final DisciplineStore store=new DisciplineStore();
     @Override protected void doGet(HttpServletRequest req,HttpServletResponse res)throws IOException,ServletException{
         Viewer viewer=SessionAuth.current(req);try(var c=Database.open()){
-            permitted(viewer!=null);var available=seasons(c,viewer);req.setAttribute("seasons",available);
+            permitted(viewer!=null);var available=seasons(c,viewer).stream().filter(s->viewer.allows(num(s,"competition_id"),num(s,"season_id"),java.util.Set.of("admin","secretary","coach"))).toList();req.setAttribute("seasons",available);
             if(!available.isEmpty()){
                 long season=req.getParameter("season")==null?num(available.get(0),"season_id"):id(req.getParameter("season"));Scope scope=scope(c,viewer,season);permitted(scope.organizer()||scope.coach());
                 req.setAttribute("seasonId",season);req.setAttribute("organizer",scope.organizer());req.setAttribute("coach",scope.coach());

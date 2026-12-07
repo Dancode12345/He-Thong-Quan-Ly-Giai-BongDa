@@ -60,7 +60,7 @@ public final class HomeDao {
             ORDER BY published_at DESC,news_id DESC
             """,season);
     }
-    /** Preliminary group/round-robin standings. Official tiebreak policy belongs to MOD-05. */
+    /** Group/round-robin standings calculated from official results. */
     public Map<String,List<List<String>>> standings(long season) throws SQLException {
         return new vn.goalazo.dao.results.StandingDao().legacy(season);
     }

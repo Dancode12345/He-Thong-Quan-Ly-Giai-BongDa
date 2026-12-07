@@ -1,8 +1,8 @@
 param([string]$BaseUrl = 'http://localhost:8080/football')
 $ErrorActionPreference = 'Stop'
 $health = Invoke-RestMethod "$BaseUrl/api/health"
-if ($health.status -ne 'ok' -or $health.tables -ne 21) { throw 'MySQL schema chưa sẵn sàng' }
-foreach ($route in @('/home','/competitions','/teams','/fixtures','/results','/statistics','/news','/regulations')) {
+if ($health.status -ne 'ok' -or $health.tables -ne 23 -or -not $health.resultReview) { throw 'SQL Server schema chưa sẵn sàng (cần migration 07)' }
+foreach ($route in @('/home','/competitions','/teams','/fixtures','/results','/statistics','/news','/regulations','/standings')) {
   $result = Invoke-WebRequest "$BaseUrl$route" -UseBasicParsing
   if ($result.StatusCode -ne 200) { throw "Lỗi $route" }
   Write-Host "OK $route"
