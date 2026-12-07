@@ -78,7 +78,10 @@ ref=login(ref_name,password)
 coach=login(coach_name,password)
 route='/manage/results'
 detail=f'{route}?season={season}&match={match}'
-at=token(req(admin,detail)); rt=token(req(ref,detail)); ct=token(req(coach,detail))
+at=token(req(admin,detail)); rt=token(req(ref,detail))
+# Coach result detail is intentionally read-only and has no POST form.
+assert 'Diễn biến hợp lệ' in req(coach,detail)
+ct=token(req(coach,'/manage/discipline?season='+str(season)))
 def result(b,t,op,mid=match,expected=303,**data):
     return req(b,route,dict(csrf=t,season=season,match=mid,action=op,**data),expected)
 def discipline(b,t,op,expected=303,**data):
