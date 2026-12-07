@@ -74,6 +74,14 @@ jobs:
           set -euo pipefail
           docker run -d --name football-mvc-ci --network host -v "$PWD/java-web/target/football.war:/usr/local/tomcat/webapps/football.war:ro" -e FOOTBALL_DB_URL -e FOOTBALL_DB_USER -e FOOTBALL_DB_PASSWORD tomcat:10.1-jdk17-temurin
           bash java-web/scripts/smoke-test.sh http://127.0.0.1:8080/football
+      - name: Import the reference DEMO twice and verify preserved data
+        run: |
+          set -euo pipefail
+          for attempt in 1 2; do
+            docker exec -i -e SQLCMDPASSWORD football-sql-ci /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -d QL_GIAIBONGDA_KHANHHOA -C -b -f 65001 < java-web/sql/05_reference_demo14.sql
+          done
+          docker exec -e SQLCMDPASSWORD football-sql-ci /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -d QL_GIAIBONGDA_KHANHHOA -C -b -Q "IF (SELECT COUNT(*) FROM dbo.teams)<>24 OR (SELECT COUNT(*) FROM dbo.matches)<>46 OR (SELECT COUNT(*) FROM dbo.players)<>196 OR (SELECT COUNT(*) FROM dbo.match_events)<>252 THROW 50025,'Unexpected reference import counts',1;"
+          python3 java-web/scripts/reference-smoke.py http://127.0.0.1:8080/football
       - name: Container logs
         if: failure()
         run: |

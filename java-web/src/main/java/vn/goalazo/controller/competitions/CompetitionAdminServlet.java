@@ -14,7 +14,7 @@ public final class CompetitionAdminServlet extends HttpServlet {
         String action=req.getParameter("action");
         if("POST".equals(req.getMethod())&&action!=null){
             if(action.startsWith("competition_"))return "competitions";
-            if(action.startsWith("season_"))return "seasons";
+            if(action.startsWith("season_")||"tournament_create".equals(action))return "seasons";
             if(action.startsWith("venue_"))return "venues";
             if(action.startsWith("announcement_"))return "announcements";
         }

@@ -69,13 +69,16 @@ public final class CompetitionAdminDao {
                     CAST(s.registration_closed AS int),c.name,
                     CASE WHEN EXISTS(SELECT 1 FROM dbo.teams t WHERE t.season_id=s.season_id)
                        OR EXISTS(SELECT 1 FROM dbo.[groups] g WHERE g.season_id=s.season_id)
-                       OR EXISTS(SELECT 1 FROM dbo.matches m WHERE m.season_id=s.season_id) THEN 1 ELSE 0 END
+                       OR EXISTS(SELECT 1 FROM dbo.matches m WHERE m.season_id=s.season_id) THEN 1 ELSE 0 END,
+                    CASE WHEN s.status='finished' THEN (SELECT MAX(t.name) FROM dbo.matches m JOIN dbo.teams t ON t.team_id=m.winner_team_id AND t.season_id=m.season_id WHERE m.season_id=s.season_id AND m.stage='final' AND m.status='finished' HAVING COUNT(*)=1) ELSE NULL END,
+                    (SELECT COUNT_BIG(*) FROM dbo.teams t WHERE t.season_id=s.season_id AND t.status='approved'),
+                    (SELECT COUNT_BIG(*) FROM dbo.matches m WHERE m.season_id=s.season_id AND m.status<>'cancelled'),c.organizer
                 FROM dbo.seasons s JOIN dbo.competitions c ON c.competition_id=s.competition_id ORDER BY s.start_date DESC,s.season_id DESC
                 """)){
                 long id=Long.parseLong(r.get(0)),comp=Long.parseLong(r.get(1));
                 if(v.allows(comp,id,ORGANIZER)){
-                    r.add(Boolean.toString(v.allows(comp,id,ADMIN)));
-                    r.add(ruleKey(r.get(10)));
+                    r.add(15,Boolean.toString(v.allows(comp,id,ADMIN)));
+                    r.add(16,ruleKey(r.get(10)));
                     seasons.add(r);
                 }
             }
@@ -100,7 +103,20 @@ public final class CompetitionAdminDao {
             try{
                 Viewer v=AuthDao.refresh(c,previous);organizer(v);
                 String entity,event;long entityId;
-                if("competition_create".equals(action)||"competition_update".equals(action)){
+                if("tournament_create".equals(action)){
+                    global(v);
+                    String name=required(param(params,"competitionName"),200,"Tên giải"),
+                        org=required(param(params,"organizer"),200,"Đơn vị tổ chức"),
+                        desc=optional(param(params,"description"),3000,"Mô tả");
+                    var s=CompetitionRules.season(param(params,"name"),param(params,"start"),param(params,"end"),param(params,"format"),param(params,"players"),param(params,"win"),param(params,"draw"),param(params,"loss"),param(params,"rule"));
+                    long comp=insert(c,"INSERT dbo.competitions(name,organizer,description) OUTPUT INSERTED.competition_id VALUES(?,?,?)",name,org,desc);
+                    long sid=insert(c,"""
+                        INSERT dbo.seasons(competition_id,name,start_date,end_date,format,players_per_side,points_win,points_draw,points_loss,tiebreak_rules,registration_closed)
+                        OUTPUT INSERTED.season_id VALUES(?,?,?,?,?,?,?,?,?,?,1)
+                        """,comp,s.name(),java.sql.Date.valueOf(s.start()),s.end()==null?null:java.sql.Date.valueOf(s.end()),s.format(),s.players(),s.win(),s.draw(),s.loss(),s.tiebreak());
+                    AuthDao.audit(c,v.id(),"COMPETITION_CREATED","competitions",comp,ip);
+                    entity="seasons";entityId=sid;event="SEASON_CREATED";
+                }else if("competition_create".equals(action)||"competition_update".equals(action)){
                     boolean create="competition_create".equals(action);
                     long comp=create?0:id(param(params,"competitionId"));
                     if(create)global(v);else allowed(v,comp,null,ADMIN);
@@ -126,6 +142,15 @@ public final class CompetitionAdminDao {
                         WHERE season_id=?
                         """,s.name(),start,end,s.format(),s.players(),s.win(),s.draw(),s.loss(),s.tiebreak(),sid);
                     entity="seasons";entityId=sid;event=create?"SEASON_CREATED":"SEASON_CONFIGURED";
+                }else if("season_registration".equals(action)){
+                    long sid=id(param(params,"seasonId"));var old=season(c,sid);
+                    allowed(v,Long.parseLong(old.get(0)),sid,ADMIN);
+                    if(!"scheduled".equals(old.get(1)))throw new IllegalArgumentException("Chỉ thay đổi đăng ký khi mùa giải sắp diễn ra.");
+                    String state=param(params,"closed");
+                    if(!"0".equals(state)&&!"1".equals(state))throw new IllegalArgumentException("Trạng thái đăng ký không hợp lệ.");
+                    if("0".equals(state)&&count(c,"SELECT COUNT_BIG(*) FROM dbo.matches WHERE season_id=?",sid)>0)throw new IllegalArgumentException("Đã lập lịch, không mở lại đăng ký.");
+                    update(c,"UPDATE dbo.seasons SET registration_closed=? WHERE season_id=?","1".equals(state),sid);
+                    entity="seasons";entityId=sid;event="REGISTRATION_CHANGED";
                 }else if("season_status".equals(action)){
                     long sid=id(param(params,"seasonId"));var old=season(c,sid);
                     long comp=Long.parseLong(old.get(0));allowed(v,comp,sid,ADMIN);
@@ -133,8 +158,9 @@ public final class CompetitionAdminDao {
                     long total=count(c,"SELECT COUNT_BIG(*) FROM dbo.matches WHERE season_id=?",sid);
                     long unfinished=count(c,"SELECT COUNT_BIG(*) FROM dbo.matches WHERE season_id=? AND status NOT IN ('finished','cancelled')",sid);
                     long finished=count(c,"SELECT COUNT_BIG(*) FROM dbo.matches WHERE season_id=? AND status='finished'",sid);
+                    if("ongoing".equals(status)&&count(c,"SELECT COUNT_BIG(*) FROM dbo.matches WHERE season_id=? AND status<>'cancelled'",sid)==0)throw new IllegalArgumentException("Cần lập ít nhất một trận trước khi bắt đầu.");
                     if(!transition(old.get(1),status,total,unfinished,finished))throw new IllegalArgumentException("Chuyển trạng thái không hợp lệ. Cần hoàn tất các trận đấu trước khi kết thúc mùa.");
-                    update(c,"UPDATE dbo.seasons SET status=?,registration_closed=CASE WHEN ? IN ('finished','cancelled') THEN 1 ELSE registration_closed END WHERE season_id=?",status,status,sid);
+                    update(c,"UPDATE dbo.seasons SET status=?,registration_closed=CASE WHEN ? IN ('ongoing','finished','cancelled') THEN 1 ELSE registration_closed END WHERE season_id=?",status,status,sid);
                     entity="seasons";entityId=sid;event="SEASON_STATUS_CHANGED";
                 }else if("venue_create".equals(action)||"venue_update".equals(action)){
                     global(v);boolean create="venue_create".equals(action);

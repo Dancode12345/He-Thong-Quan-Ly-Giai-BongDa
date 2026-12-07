@@ -42,6 +42,8 @@ request(b, '/manage', expected=403)
 login(b, username, password)
 html = request(b, '/manage')
 assert 'Tổng quan' in html and 'Xin chào' in html
+assert 'Không gian điều hành' in html and 'Tiến độ lịch đã lập' in html
+assert 'Đội đã duyệt' in html and 'Hoạt động gần đây' in html
 system = request(b, '/manage/system')
 assert 'Quản lý tài khoản' in unescape(system)
 assert 'name="action" value="grant"' not in system
@@ -59,7 +61,11 @@ comp = request(b, '/manage/competitions?tab=competitions')
 comp_name = 'UI regression '+secrets.token_hex(4)
 request(b, '/manage/competitions', dict(csrf=csrf(comp), action='competition_create', name=comp_name, organizer='CI', description='Layout test'), expected=303)
 assert comp_name in request(b, '/manage/competitions?tab=competitions')
-print('PASS separated admin workspaces and competition creation')
+combined_name = 'CI combined '+secrets.token_hex(5)
+request(b, '/manage/competitions', dict(csrf=csrf(comp), action='tournament_create', competitionName=combined_name, organizer='CI', description='Atomic create', name='Season 2027', start='2027-01-01', end='2027-01-10', format='groups', players='7', win='3', draw='1', loss='0', rule='standard'), expected=303)
+assert combined_name in request(b, '/manage/competitions?tab=seasons')
+assert combined_name in request(b, '/manage/competitions?tab=competitions')
+print('PASS separated admin workspaces and atomic tournament creation')
 token = csrf(system)
 request(b, '/manage/system', dict(action='create'), expected=403)
 member = 'ci_user_' + secrets.token_hex(5)

@@ -33,9 +33,20 @@ public final class DashboardServlet extends HttpServlet {
             try(PreparedStatement p=c.prepareStatement("SELECT competition_id FROM dbo.competitions");ResultSet r=p.executeQuery()){
                 while(r.next()){long comp=r.getLong(1);if(v.allows(comp,null,all))competitions.add(comp);}
             }
+            var snapshot=new vn.goalazo.dao.system.DashboardDao().load(v,req.getParameter("season"));
+            req.setAttribute("managedSeasons",snapshot.seasons());
+            req.setAttribute("managed",snapshot.selected());
+            req.setAttribute("counts",snapshot.counts());
+            req.setAttribute("nextMatches",snapshot.nextMatches());
+            req.setAttribute("activity",snapshot.activity());
+            req.setAttribute("tasks",snapshot.tasks());
+            req.setAttribute("champion",snapshot.champion());
+            req.setAttribute("userCount",snapshot.users());
             req.setAttribute("roles",roles);req.setAttribute("competitionCount",competitions.size());req.setAttribute("seasonCount",seasons);
             req.setAttribute("title","Tổng quan điều hành");req.setAttribute("pagePath","/manage");
             req.getRequestDispatcher("/WEB-INF/views/system/dashboard.jsp").forward(req,res);
-        }catch(SQLException e){getServletContext().log("Dashboard SQLState="+e.getSQLState());res.sendError(503);}
+        }catch(SecurityException e){res.sendError(403);}
+        catch(IllegalArgumentException e){res.sendError(400);}
+        catch(SQLException e){getServletContext().log("Dashboard SQLState="+e.getSQLState());res.sendError(503);}
     }
 }
