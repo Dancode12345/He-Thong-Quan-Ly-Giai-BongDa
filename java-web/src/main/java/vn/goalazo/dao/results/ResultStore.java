@@ -2,6 +2,7 @@ package vn.goalazo.dao.results;
 
 import vn.goalazo.config.Database;
 import vn.goalazo.security.Viewer;
+import vn.goalazo.dao.system.AuthDao;
 import vn.goalazo.service.results.*;
 import vn.goalazo.model.results.MatchResult;
 import java.sql.*;
@@ -40,11 +41,25 @@ public final class ResultStore {
     public static boolean bit(Map<String,Object> row,String key){return Boolean.TRUE.equals(row.get(key))||"1".equals(str(row,key));}
     public static void permitted(boolean ok){if(!ok)throw new SecurityException("Không có quyền trong phạm vi này.");}
     public static void audit(Connection c,Viewer actor,String action,String entity,long key,String ip)throws SQLException{
-        change(c,"INSERT dbo.audit_logs(actor_user_id,action,entity_name,entity_id,ip_address) VALUES(?,?,?,?,?)",actor.id(),action,entity,key,ip);
+        AuthDao.audit(c,actor.id(),action,entity,key,ip);
     }
     public static Scope scope(Connection c,Viewer v,long id)throws SQLException{
-        permitted(v!=null);var s=one(c,"SELECT season_id,competition_id,status FROM dbo.seasons WHERE season_id=?",id);long comp=num(s,"competition_id");
-        Scope scope=new Scope(id,comp,str(s,"status"),v.allows(comp,id,ORGANIZER),v.allows(comp,id,Set.of("referee")),v.allows(comp,id,Set.of("coach")));
+        return scope(c,v,id,false);
+    }
+    /** Reload identity and permissions inside the write transaction, then lock the season. */
+    public static Viewer writeViewer(Connection c,Viewer previous)throws SQLException{
+        Viewer current=AuthDao.refresh(c,previous);permitted(current!=null);return current;
+    }
+    public static Scope writeScope(Connection c,Viewer v,long id)throws SQLException{return scope(c,v,id,true);}
+    private static boolean assignedRole(Viewer v,long competition,long season,String role){
+        return v.grants().stream().anyMatch(g->role.equals(g.role())&&g.competition()!=null&&g.competition()==competition
+            &&(g.season()==null||g.season()==season));
+    }
+    private static Scope scope(Connection c,Viewer v,long id,boolean lock)throws SQLException{
+        permitted(v!=null);
+        var s=one(c,"SELECT season_id,competition_id,status FROM dbo.seasons "+(lock?"WITH (UPDLOCK,HOLDLOCK) ":"")+"WHERE season_id=?",id);
+        long comp=num(s,"competition_id");
+        Scope scope=new Scope(id,comp,str(s,"status"),v.allows(comp,id,ORGANIZER),assignedRole(v,comp,id,"referee"),assignedRole(v,comp,id,"coach"));
         permitted(scope.organizer||scope.referee||scope.coach);return scope;
     }
     public static List<Map<String,Object>> seasons(Connection c,Viewer v)throws SQLException{
@@ -75,6 +90,10 @@ public final class ResultStore {
     public static Map<String,Object> report(Connection c,long matchId)throws SQLException{
         var data=rows(c,"SELECT * FROM dbo.match_reports WHERE match_id=?",matchId);return data.isEmpty()?Map.of():data.get(0);
     }
+    /** Legacy finished matches can have no report; new reviewed matches must be locked and approved. */
+    public static boolean official(Match match,Map<String,Object> report){
+        return "finished".equals(match.status())&&(report.isEmpty()||("approved".equals(str(report,"review_state"))&&bit(report,"is_locked")));
+    }
     public static boolean editable(Map<String,Object> report){return report.isEmpty()||(!bit(report,"is_locked")&&Set.of("draft","returned").contains(str(report,"review_state")));}
     public static void active(Scope s,Match m){require("ongoing".equals(s.status)&&"live".equals(m.status),"Trận phải đang thi đấu và giải đang diễn ra.");}
     public static void approvedTeams(Connection c,Scope s,Match m)throws SQLException{
@@ -83,12 +102,22 @@ public final class ResultStore {
     public static long id(String s){try{long n=Long.parseLong(s);if(n>0)return n;}catch(RuntimeException e){}throw new IllegalArgumentException("Mã không hợp lệ.");}
     public static int integer(String raw,int min,int max,String field){try{int n=Integer.parseInt(raw);if(n>=min&&n<=max)return n;}catch(RuntimeException e){}throw new IllegalArgumentException(field+" không hợp lệ.");}
     public static String text(String raw,int max,boolean mandatory){String v=Objects.toString(raw,"").strip();require(v.length()<=max&&(!mandatory||!v.isEmpty()),"Nội dung không hợp lệ.");return v;}
-    public void execute(Viewer v,long season,long matchId,String action,Map<String,String[]> form,String ip)throws SQLException{
-        tx(c->{Scope s=scope(c,v,season);Match m=match(c,s,matchId,true);approvedTeams(c,s,m);
-            boolean ref=referee(c,s,m,v);Map<String,Object> report=report(c,m.id);String state=str(report,"review_state");
+    public void execute(Viewer previous,long season,long matchId,String action,Map<String,String[]> form,String ip)throws SQLException{
+        tx(c->{Viewer v=writeViewer(c,previous);Scope s=writeScope(c,v,season);Match m=match(c,s,matchId,true);
+            boolean ref=referee(c,s,m,v);permitted(s.organizer||ref);approvedTeams(c,s,m);
+            Map<String,Object> report=report(c,m.id);String state=str(report,"review_state");
             require(action!=null,"Thiếu thao tác.");
             switch(action){
-                case "start" -> {permitted(s.organizer||ref);require("ongoing".equals(s.status),"Giải chưa bắt đầu.");ResultRules.transition(m.status,"live");require(editable(report),"Biên bản không còn chỉnh sửa được.");change(c,"UPDATE dbo.matches SET status='live' WHERE match_id=?",m.id);}
+                case "start" -> {permitted(s.organizer||ref);require("ongoing".equals(s.status),"Giải chưa bắt đầu.");ResultRules.transition(m.status,"live");require(editable(report),"Biên bản không còn chỉnh sửa được.");
+                    require(scalar(c,"""
+                        SELECT COUNT(*) FROM dbo.match_lineups l
+                        JOIN dbo.matches m ON m.match_id=l.match_id
+                        JOIN dbo.disciplinary_cases d ON d.player_id=l.player_id AND d.team_id=l.team_id AND d.season_id=m.season_id
+                        WHERE l.match_id=? AND l.approved_at IS NOT NULL AND d.status='decided'
+                          AND d.served_matches<d.ban_matches
+                          AND (d.effective_from IS NULL OR d.effective_from<=COALESCE(m.scheduled_at,SYSDATETIME()))
+                        """,m.id)==0,"Đội hình còn cầu thủ đang chịu án treo giò.");
+                    change(c,"UPDATE dbo.matches SET status='live' WHERE match_id=?",m.id);}
                 case "save", "submit" -> {
                     permitted(ref||s.organizer);active(s,m);require(editable(report),"Biên bản đã gửi hoặc đã khóa.");
                     String type=param(form,"resultType");Integer ph=null,pa=null;Long forfeiting=null;int fg=0;
@@ -112,8 +141,9 @@ public final class ResultStore {
                     int h=(int)num(report,"proposed_home"),a=(int)num(report,"proposed_away");Integer ph=report.get("proposed_penalty_home")==null?null:(int)num(report,"proposed_penalty_home"),pa=report.get("proposed_penalty_away")==null?null:(int)num(report,"proposed_penalty_away");
                     Long forfeiting="forfeit".equals(type)&&winner!=null?(winner==m.home?m.away:m.home):null;
                     MatchResult checked=ResultRules.resolve(m.home,m.away,m.stage,type,h,a,ph,pa,forfeiting,Math.max(h,a),str(report,"result_reason"));
-                    require(Objects.equals(winner,checked.winner())&&h==checked.home()&&a==checked.away(),"Kết quả đề xuất không nhất quán.");
-                    change(c,"UPDATE dbo.matches SET home_score=?,away_score=?,penalty_home=?,penalty_away=?,result_type=?,winner_team_id=?,status='finished' WHERE match_id=?",h,a,ph,pa,type,winner,m.id);
+                    require(Objects.equals(winner,checked.winner())&&h==checked.home()&&a==checked.away()
+                        &&Objects.equals(ph,checked.penaltyHome())&&Objects.equals(pa,checked.penaltyAway()),"Kết quả đề xuất không nhất quán.");
+                    change(c,"UPDATE dbo.matches SET home_score=?,away_score=?,penalty_home=?,penalty_away=?,result_type=?,winner_team_id=?,status='finished' WHERE match_id=?",checked.home(),checked.away(),checked.penaltyHome(),checked.penaltyAway(),checked.type(),checked.winner(),m.id);
                     change(c,"UPDATE dbo.match_reports SET review_state='approved',approved_by=?,approved_at=SYSDATETIME(),is_locked=1 WHERE match_id=?",v.id(),m.id);
                     // Fixture owner consumes winner_team_id; no automatic modification of later fixtures here.
                 }

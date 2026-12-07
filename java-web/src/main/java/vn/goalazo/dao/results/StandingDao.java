@@ -14,10 +14,10 @@ public final class StandingDao {
         else for(var row:rows(c,"SELECT value FROM OPENJSON(?) ORDER BY TRY_CONVERT(INT,[key])",json))order.add(str(row,"value"));
         var points=new StandingRules.Points((int)num(cfg,"points_win"),(int)num(cfg,"points_draw"),(int)num(cfg,"points_loss"),order);
         List<StandingRules.Team> teams=new ArrayList<>();for(var row:rows(c,"""
-            SELECT t.team_id,t.name,COALESCE(t.group_id,0) AS gid,COALESCE(g.name,g.code,N'Vòng tròn') AS gname
-            FROM dbo.teams t LEFT JOIN dbo.[groups] g ON g.group_id=t.group_id AND g.season_id=t.season_id
+            SELECT t.team_id,t.name,COALESCE(g.group_id,0) AS gid,COALESCE(g.name,g.code,N'Vòng tròn') AS gname
+            FROM dbo.teams t LEFT JOIN dbo.[groups] g ON g.group_id=t.group_id AND g.season_id=t.season_id AND ?='groups'
             WHERE t.season_id=? AND t.status='approved' AND (? <> 'groups' OR t.group_id IS NOT NULL)
-            """,season,str(cfg,"format")))teams.add(new StandingRules.Team(num(row,"team_id"),str(row,"name"),num(row,"gid"),str(row,"gname")));
+            """,str(cfg,"format"),season,str(cfg,"format")))teams.add(new StandingRules.Team(num(row,"team_id"),str(row,"name"),num(row,"gid"),str(row,"gname")));
         List<StandingRules.Game> games=new ArrayList<>();for(var row:rows(c,"""
             SELECT m.home_team_id,m.away_team_id,m.home_score,m.away_score,m.stage
             FROM dbo.matches m LEFT JOIN dbo.match_reports r ON r.match_id=m.match_id

@@ -15,7 +15,10 @@ public final class MatchEvents {
         JOIN dbo.teams t ON t.team_id=l.team_id WHERE l.match_id=? AND l.approved_at IS NOT NULL AND p.eligible=1 ORDER BY t.name,p.jersey_number,p.full_name
         """,match);}
     public static List<Map<String,Object>> events(Connection c,long match)throws SQLException{return rows(c,"""
-        SELECT e.event_id,e.event_type,e.minute,e.is_valid,t.name AS team_name,p.full_name AS player_name,q.full_name AS related_name
+        SELECT e.event_id,e.event_type,e.minute,e.is_valid,t.name AS team_name,p.full_name AS player_name,q.full_name AS related_name,
+          CASE WHEN EXISTS(SELECT 1 FROM dbo.result_event_state s WHERE s.event_id=e.event_id)
+                AND NOT EXISTS(SELECT 1 FROM dbo.match_events newer WHERE newer.match_id=e.match_id AND newer.is_valid=1 AND newer.event_id>e.event_id)
+               THEN 1 ELSE 0 END AS can_undo
         FROM dbo.match_events e JOIN dbo.teams t ON t.team_id=e.team_id LEFT JOIN dbo.players p ON p.player_id=e.player_id
         LEFT JOIN dbo.players q ON q.player_id=e.related_player_id WHERE e.match_id=? AND e.is_valid=1 ORDER BY e.minute,e.event_id
         """,match);}
@@ -27,7 +30,7 @@ public final class MatchEvents {
         if(action.equals("undoEvent")){
             long event=id(param(f,"event"));var e=one(c,"SELECT event_id,event_type,player_id,related_player_id FROM dbo.match_events WHERE event_id=? AND match_id=? AND is_valid=1",event,m.id());
             require(scalar(c,"SELECT COUNT(*) FROM dbo.match_events WHERE match_id=? AND event_id>? AND is_valid=1",m.id(),event)==0,"Chỉ hủy sự kiện hợp lệ mới nhất; tránh làm sai diễn biến tiếp theo.");
-            String type=str(e,"event_type");require(Set.of("yellow","red","substitution").contains(type),"Không hủy sự kiện thuộc Fim.");long p=num(e,"player_id");
+            String type=str(e,"event_type");require(Set.of("yellow","red","substitution").contains(type),"Không hủy sự kiện bàn thắng hoặc kiến tạo tại module này.");long p=num(e,"player_id");
             var saved=one(c,"SELECT previous_state FROM dbo.result_event_state WHERE event_id=?",event);change(c,"UPDATE dbo.match_lineups SET match_status=? WHERE match_id=? AND player_id=?",str(saved,"previous_state"),m.id(),p);
             if(type.equals("substitution"))change(c,"UPDATE dbo.match_lineups SET match_status='bench' WHERE match_id=? AND player_id=?",m.id(),num(e,"related_player_id"));
             change(c,"UPDATE dbo.match_events SET is_valid=0 WHERE event_id=?",event);return;
