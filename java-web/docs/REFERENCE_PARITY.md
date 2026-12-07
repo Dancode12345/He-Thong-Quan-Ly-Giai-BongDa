@@ -11,3 +11,6 @@ Giao diện quản trị đối chiếu AdminDashboard.jsx, DashboardWorkspace.j
 
 ## Khác biệt cần tích hợp tiếp
 SQL Server chỉ có format roundrobin/groups; PostgreSQL có thêm knockout/double_round_robin và competition_profile, đăng ký online, cờ công bố độc lập. Chưa tự thêm format không có thuật toán. Không chuyển người dùng/mật khẩu/hồ sơ cá nhân. ID số của SQL Server được ánh xạ từ ID chữ, assist lưu qua assist_player_id của bàn thắng (252 hàng sự kiện tương ứng 361 sự kiện nguồn). Thời gian chuyển sang giờ Việt Nam không offset; vai trò, hạng mục tin, MVP từng trận/giải, metadata và giải thưởng nguồn giữ trong data/reference-demo14.json, không giả định đã có đủ cột hoặc UI tương ứng. Đăng ký online, phân công đội/trọng tài, lịch, kết quả, vinh danh và kỷ luật cần các module liên quan; chưa claim giống 100% production.
+
+
+**Cập nhật quản trị:** xem [DUYDAN_ADMIN_HANDOFF.md](DUYDAN_ADMIN_HANDOFF.md). Script 06 là nâng cấp cấu hình bắt buộc; script 05 chỉ là dữ liệu tham chiếu tùy chọn, không dùng để cập nhật giao diện.

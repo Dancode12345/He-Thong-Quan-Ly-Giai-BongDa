@@ -8,7 +8,7 @@ import java.util.*;
 
 public final class DashboardDao {
     private static final Set<String> ORGANIZER=Set.of("admin","secretary");
-    public record Season(long id,long competitionId,String competition,String name,String status,String format,int playersPerSide,boolean registrationClosed,String start,String end) {
+    public record Season(long id,long competitionId,String competition,String name,String status,String format,int playersPerSide,boolean registrationClosed,String start,String end,boolean published,boolean demo) {
         public long getId(){return id;}
         public long getCompetitionId(){return competitionId;}
         public String getLabel(){return competition+" — "+name;}
@@ -20,6 +20,8 @@ public final class DashboardDao {
         public boolean isRegistrationClosed(){return registrationClosed;}
         public String getStart(){return start;}
         public String getEnd(){return end;}
+        public boolean isPublished(){return published;}
+        public boolean isDemo(){return demo;}
     }
     public record Snapshot(List<Season> seasons,Season selected,Map<String,Long> counts,List<List<String>> nextMatches,List<List<String>> activity,List<List<String>> tasks,String champion,long users){}
     private static String str(ResultSet r,int i)throws SQLException{return Objects.toString(r.getString(i),"");}
@@ -45,12 +47,12 @@ public final class DashboardDao {
                 List<Season> seasons=new ArrayList<>();
                 try(PreparedStatement p=c.prepareStatement("""
                     SELECT s.season_id,s.competition_id,c.name,s.name,s.status,s.format,s.players_per_side,s.registration_closed,
-                        CONVERT(nvarchar(10),s.start_date,103),CONVERT(nvarchar(10),s.end_date,103)
+                        CONVERT(nvarchar(10),s.start_date,103),CONVERT(nvarchar(10),s.end_date,103),COALESCE(s.is_published,CASE WHEN s.status IN ('scheduled','ongoing','finished') THEN 1 ELSE 0 END),s.is_demo
                     FROM dbo.seasons s JOIN dbo.competitions c ON c.competition_id=s.competition_id
                     ORDER BY CASE s.status WHEN 'ongoing' THEN 0 WHEN 'scheduled' THEN 1 WHEN 'draft' THEN 2 ELSE 3 END,s.start_date DESC,s.season_id DESC
                     """);ResultSet r=p.executeQuery()){
                     while(r.next())if(viewer.allows(r.getLong(2),r.getLong(1),ORGANIZER))
-                        seasons.add(new Season(r.getLong(1),r.getLong(2),str(r,3),str(r,4),str(r,5),str(r,6),r.getInt(7),r.getBoolean(8),str(r,9),str(r,10)));
+                        seasons.add(new Season(r.getLong(1),r.getLong(2),str(r,3),str(r,4),str(r,5),str(r,6),r.getInt(7),r.getBoolean(8),str(r,9),str(r,10),r.getBoolean(11),r.getBoolean(12)));
                 }
                 long users=viewer.isSuperAdmin()?Long.parseLong(rows(c,"SELECT COUNT_BIG(*) FROM dbo.users").get(0).get(0)):0;
                 Season selected=seasons.isEmpty()?null:seasons.get(0);

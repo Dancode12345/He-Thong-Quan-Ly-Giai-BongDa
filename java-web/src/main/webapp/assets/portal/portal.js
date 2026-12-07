@@ -25,18 +25,18 @@ document.addEventListener("DOMContentLoaded",()=>{
     if(buttons.length)choose(buttons.find(b=>b.getAttribute("aria-pressed")==="true")?.dataset.tab||buttons[0].dataset.tab);
   });
   document.querySelectorAll("[data-filter-root]").forEach(root=>{
-    const search=root.querySelector("[data-search]"),group=root.querySelector("[data-group]"),category=root.querySelector("[data-category]"),order=root.querySelector("[data-order]"),reset=root.querySelector("[data-reset]");
+    const search=root.querySelector("[data-search]"),group=root.querySelector("[data-group]"),category=root.querySelector("[data-category]"),sport=root.querySelector("[data-sport]"),order=root.querySelector("[data-order]"),reset=root.querySelector("[data-reset]");
     const cards=[...root.querySelectorAll("[data-filter-item]")],counter=root.querySelector("[data-filter-count]"),empty=root.querySelector("[data-filter-empty]");
     if(group&&group.options.length===1){[...new Set(cards.map(c=>c.dataset.groupValue).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"vi")).forEach(value=>group.add(new Option(value,value)));}
     const norm=s=>(s||"").normalize("NFD").replace(/\p{Diacritic}/gu,"").toLocaleLowerCase("vi").replace(/đ/g,"d");
     function filter(){const q=norm(search?.value).trim();let count=0;
-      cards.forEach(c=>{const ok=(!q||norm(c.textContent).includes(q))&&(!group||!group.value||c.dataset.groupValue===group.value)&&(!category||!category.value||c.dataset.categoryValue===category.value);c.hidden=!ok;if(ok)count++;});
+      cards.forEach(c=>{const ok=(!q||norm(c.textContent).includes(q))&&(!group||!group.value||c.dataset.groupValue===group.value)&&(!category||!category.value||c.dataset.categoryValue===category.value)&&(!sport||!sport.value||c.dataset.sportValue===sport.value);c.hidden=!ok;if(ok)count++;});
       if(order&&cards.length){const parent=cards[0].parentNode;const arranged=order.value==="old"?[...cards].reverse():cards;arranged.forEach(c=>parent.append(c));}
       if(counter)counter.textContent=count+" / "+cards.length;
       if(empty)empty.hidden=count!==0;
     }
-    search?.addEventListener("input",filter);group?.addEventListener("change",filter);category?.addEventListener("change",filter);order?.addEventListener("change",filter);
-    reset?.addEventListener("click",()=>{if(search)search.value="";if(group)group.value="";if(category)category.value="";if(order)order.value="new";filter();});filter();
+    search?.addEventListener("input",filter);group?.addEventListener("change",filter);category?.addEventListener("change",filter);order?.addEventListener("change",filter);sport?.addEventListener("change",filter);
+    reset?.addEventListener("click",()=>{if(search)search.value="";if(group)group.value="";if(category)category.value="";if(order)order.value="new";if(sport)sport.value="";filter();});filter();
   });
   document.querySelector("[data-print]")?.addEventListener("click",()=>window.print());
   document.querySelectorAll(".portal-score-rail,.portal-club-rail").forEach(rail=>{

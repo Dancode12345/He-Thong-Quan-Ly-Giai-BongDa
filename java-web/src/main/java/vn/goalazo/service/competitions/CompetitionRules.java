@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.Set;
 
 public final class CompetitionRules {
-    public static final Set<String> FORMATS=Set.of("roundrobin","groups");
+    public static final Set<String> FORMATS=Set.of("roundrobin","groups","knockout","double_roundrobin");
     public static final Set<String> STATUSES=Set.of("draft","scheduled","ongoing","finished","cancelled");
     private static final Map<String,String> TIEBREAKS=Map.of(
         "standard","[\"points\",\"goal_difference\",\"goals_for\"]",

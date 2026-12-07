@@ -35,6 +35,9 @@ public final class DashboardServlet extends HttpServlet {
             }
             var snapshot=new vn.goalazo.dao.system.DashboardDao().load(v,req.getParameter("season"));
             req.setAttribute("managedSeasons",snapshot.seasons());
+            java.util.Map<String,Long> statusCounts=new java.util.LinkedHashMap<>();
+            for(String state:java.util.List.of("draft","scheduled","ongoing","finished","cancelled"))statusCounts.put(state,snapshot.seasons().stream().filter(s->state.equals(s.status())).count());
+            req.setAttribute("statusCounts",statusCounts);
             req.setAttribute("managed",snapshot.selected());
             req.setAttribute("counts",snapshot.counts());
             req.setAttribute("nextMatches",snapshot.nextMatches());

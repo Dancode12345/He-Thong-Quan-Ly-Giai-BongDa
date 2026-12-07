@@ -46,7 +46,7 @@ public final class HomeDao {
     }
     public List<List<String>> seasonInfo(long season) throws SQLException {
         return read.select("""
-            SELECT c.name,s.name,c.organizer,CASE s.format WHEN 'groups' THEN N'Chia bảng' ELSE N'Vòng tròn' END,
+            SELECT c.name,s.name,c.organizer,CASE s.format WHEN 'groups' THEN N'Vòng bảng + loại trực tiếp' WHEN 'knockout' THEN N'Loại trực tiếp' WHEN 'double_roundrobin' THEN N'Vòng tròn lượt đi – lượt về' ELSE N'Vòng tròn một lượt' END,
             CASE s.status WHEN 'ongoing' THEN N'Đang diễn ra' WHEN 'finished' THEN N'Đã kết thúc' ELSE N'Sắp diễn ra' END,
             CONVERT(nvarchar(10),s.start_date,103),CONVERT(nvarchar(10),s.end_date,103)
             FROM dbo.seasons s JOIN dbo.competitions c ON s.competition_id=c.competition_id WHERE s.season_id=?

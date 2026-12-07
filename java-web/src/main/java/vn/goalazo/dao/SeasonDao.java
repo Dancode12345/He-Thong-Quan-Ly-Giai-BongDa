@@ -11,7 +11,7 @@ public final class SeasonDao {
         String sql = """
             SELECT s.season_id, CONCAT(c.name, ' - ', s.name) AS label
             FROM dbo.[seasons] s JOIN dbo.[competitions] c ON c.competition_id=s.competition_id
-            WHERE s.status IN ('scheduled','ongoing','finished')
+            WHERE s.status IN ('scheduled','ongoing','finished') AND COALESCE(s.is_published,1)=1 AND s.is_demo=0
             ORDER BY CASE s.status WHEN 'ongoing' THEN 0 WHEN 'scheduled' THEN 1 ELSE 2 END,
                      s.start_date DESC, s.season_id DESC
             """;

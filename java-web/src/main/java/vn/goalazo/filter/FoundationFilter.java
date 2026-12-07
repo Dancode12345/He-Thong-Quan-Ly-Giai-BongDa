@@ -12,8 +12,8 @@ import vn.goalazo.dao.system.AuthDao;
 @WebFilter("/*")
 public final class FoundationFilter implements Filter {
     // Fail closed until each member's routes have passed a security review.
-    private static final Set<String> WRITE_ROUTES=Set.of("/login","/logout","/account/password","/manage/system","/manage/competitions","/manage/data");
-    private static final Set<String> MANAGE_ROUTES=Set.of("/manage","/manage/system","/manage/competitions","/manage/data","/manage/export");
+    private static final Set<String> WRITE_ROUTES=Set.of("/registration","/login","/logout","/account/password","/manage/system","/manage/competitions","/manage/data","/manage/roster","/manage/fixtures","/manage/content","/manage/staff");
+    private static final Set<String> MANAGE_ROUTES=Set.of("/manage","/manage/system","/manage/competitions","/manage/data","/manage/export","/manage/roster","/manage/fixtures","/manage/content","/manage/staff");
     @Override public void doFilter(ServletRequest request,ServletResponse response,FilterChain chain)throws IOException,ServletException{
         request.setCharacterEncoding("UTF-8");response.setCharacterEncoding("UTF-8");
         HttpServletRequest req=(HttpServletRequest)request;HttpServletResponse res=(HttpServletResponse)response;
@@ -24,7 +24,7 @@ public final class FoundationFilter implements Filter {
         String path=req.getServletPath();
         boolean manage=path.equals("/manage")||path.startsWith("/manage/");
         boolean account=path.startsWith("/account/")||path.equals("/logout");
-        boolean login=path.equals("/login");
+        boolean login=path.equals("/login");boolean registration=path.equals("/registration");
         String method=req.getMethod();boolean post="POST".equals(method);
         if(!"GET".equals(method)&&!"HEAD".equals(method)&&(!post||!WRITE_ROUTES.contains(path))){res.sendError(405);return;}
         if(manage&&!MANAGE_ROUTES.contains(path)){res.sendError(403);return;}
@@ -40,7 +40,7 @@ public final class FoundationFilter implements Filter {
         }
         if(v!=null){req.setAttribute("viewer",v);res.setHeader("Cache-Control","no-store");}
         if(post){try{if(!SessionAuth.valid(req)){res.sendError(403);return;}}catch(IllegalStateException e){res.sendError(413);return;}}
-        if(v!=null||login){req.setAttribute("csrf",SessionAuth.token(req.getSession(true)));}
+        if(v!=null||login||registration){req.setAttribute("csrf",SessionAuth.token(req.getSession(true)));}
         chain.doFilter(request,response);
     }
 }

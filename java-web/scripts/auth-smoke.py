@@ -56,13 +56,20 @@ for tab in ('competitions','seasons','venues','announcements'):
     for other in ('competitions','seasons','venues','announcements'):
         assert ('id="'+other+'"' in workspace) == (other==tab), (tab,other)
 assert 'id="seasons"' in request(b, '/manage/competitions')
+assert 'Loại hình &amp; điều kiện tham dự' in request(b, '/manage/competitions?tab=seasons&create=tournament')
 assert 'Nhập và xuất dữ liệu' in request(b, '/manage/data')
+for route, tabs in [('roster',('teams','groups','players')),('fixtures',('matches','standings')),('content',('news','rules')),('staff',('staff',))]:
+    for tab in tabs:
+        assert 'Giải đang quản lý' in request(b, '/manage/'+route+'?tab='+tab), (route,tab)
+    request(browser(), '/manage/'+route, expected=403)
+request(browser(), '/registration')
+request(browser(), '/registration', dict(season='1',name='Unauthorized registration'), expected=403)
 comp = request(b, '/manage/competitions?tab=competitions')
 comp_name = 'UI regression '+secrets.token_hex(4)
 request(b, '/manage/competitions', dict(csrf=csrf(comp), action='competition_create', name=comp_name, organizer='CI', description='Layout test'), expected=303)
 assert comp_name in request(b, '/manage/competitions?tab=competitions')
 combined_name = 'CI combined '+secrets.token_hex(5)
-request(b, '/manage/competitions', dict(csrf=csrf(comp), action='tournament_create', competitionName=combined_name, organizer='CI', description='Atomic create', name='Season 2027', start='2027-01-01', end='2027-01-10', format='groups', players='7', win='3', draw='1', loss='0', rule='standard'), expected=303)
+request(b, '/manage/competitions', dict(csrf=csrf(comp), action='tournament_create', competitionName=combined_name, organizer='CI', description='Atomic create', name='Season 2027', start='2027-01-01', end='2027-01-10', format='groups', type='football_7', ageCategory='open', audience='open', division='open', rosterLimit='20', players='7', win='3', draw='1', loss='0', rule='standard'), expected=303)
 assert combined_name in request(b, '/manage/competitions?tab=seasons')
 assert combined_name in request(b, '/manage/competitions?tab=competitions')
 print('PASS separated admin workspaces and atomic tournament creation')

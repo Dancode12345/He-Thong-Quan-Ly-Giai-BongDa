@@ -22,7 +22,7 @@ public final class SystemDao {
         try(Connection c=Database.open()){
             admin(AuthDao.refresh(c,old));
             return new Overview(
-                query(c,"SELECT user_id,username,COALESCE(full_name,username),email,CASE WHEN is_active=1 THEN N'Hoạt động' ELSE N'Đã khóa' END FROM dbo.users ORDER BY username"),
+                query(c,"SELECT user_id,username,COALESCE(full_name,username),email,CASE WHEN is_active=1 THEN N'Hoạt động' ELSE N'Đã khóa' END,CASE WHEN EXISTS(SELECT 1 FROM dbo.user_roles r WHERE r.user_id=dbo.users.user_id AND r.role='super_admin') THEN 1 ELSE 0 END FROM dbo.users ORDER BY username"),
                 query(c,"SELECT r.user_role_id,u.username,r.role,COALESCE(c.name,N'Toàn hệ thống'),COALESCE(s.name,N'Tất cả mùa') FROM dbo.user_roles r JOIN dbo.users u ON u.user_id=r.user_id LEFT JOIN dbo.competitions c ON c.competition_id=r.competition_id LEFT JOIN dbo.seasons s ON s.season_id=r.season_id ORDER BY u.username,r.role"),
                 query(c,"SELECT competition_id,name FROM dbo.competitions ORDER BY name"),
                 query(c,"SELECT s.season_id,CONCAT(c.name,N' - ',s.name) FROM dbo.seasons s JOIN dbo.competitions c ON c.competition_id=s.competition_id ORDER BY c.name,s.name"),
@@ -68,6 +68,16 @@ public final class SystemDao {
                         p.setLong(1,grant);if(p.executeUpdate()!=1)throw new IllegalArgumentException("Không thể thu hồi quyền này.");
                     }
                     AuthDao.audit(c,actor.id(),"ROLE_REVOKED","user_roles",grant,ip);
+                }else if("reset_password".equals(action)){
+                    long user=id(param(params,"userId"));
+                    String password=param(params,"password");
+                    if(user==actor.id())throw new IllegalArgumentException("Dùng chức năng Đổi mật khẩu cho tài khoản của bạn.");
+                    if(!PasswordHash.acceptable(password))throw new IllegalArgumentException("Mật khẩu mới phải có 12–128 ký tự.");
+                    try(PreparedStatement p=c.prepareStatement("UPDATE dbo.users SET password_hash=? WHERE user_id=? AND NOT EXISTS(SELECT 1 FROM dbo.user_roles WHERE user_id=? AND role='super_admin')")){
+                        p.setString(1,PasswordHash.hash(password));p.setLong(2,user);p.setLong(3,user);
+                        if(p.executeUpdate()!=1)throw new IllegalArgumentException("Không thể đặt lại mật khẩu tài khoản quản trị cấp cao.");
+                    }
+                    AuthDao.audit(c,actor.id(),"USER_PASSWORD_RESET","users",user,ip);
                 }else if("toggle".equals(action)){
                     long user=id(param(params,"userId"));
                     if(user==actor.id())throw new IllegalArgumentException("Không thể tự khóa tài khoản.");

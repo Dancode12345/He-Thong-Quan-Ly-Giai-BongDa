@@ -45,7 +45,7 @@ jobs:
           cd java-web
           ./mvnw -B -f dev-runner/pom.xml compile exec:exec -Dfootball.mode=init
           ./mvnw -B -f dev-runner/pom.xml compile exec:exec -Dfootball.mode=init
-          for f in sql/01_schema.sql sql/02_seed_demo.sql sql/03_verify.sql; do
+          for f in sql/01_schema.sql sql/02_seed_demo.sql sql/03_verify.sql sql/06_competition_profile.sql; do
             docker exec -i -e SQLCMDPASSWORD football-sql-ci /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -d QL_GIAIBONGDA_KHANHHOA -C -b -f 65001 < "$f"
           done
           docker exec -e SQLCMDPASSWORD football-sql-ci /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -d QL_GIAIBONGDA_KHANHHOA -C -b -Q "IF (SELECT COUNT(*) FROM sys.tables WHERE schema_id=SCHEMA_ID('dbo')) <> 21 OR (SELECT COUNT(*) FROM dbo.teams) <> 10 OR (SELECT COUNT(*) FROM dbo.matches) <> 1 THROW 50001, 'Unexpected demo counts', 1; ALTER ROLE db_owner DROP MEMBER football_app; ALTER ROLE db_datareader ADD MEMBER football_app; ALTER ROLE db_datawriter ADD MEMBER football_app;"
@@ -82,6 +82,8 @@ jobs:
           done
           docker exec -e SQLCMDPASSWORD football-sql-ci /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -d QL_GIAIBONGDA_KHANHHOA -C -b -Q "IF (SELECT COUNT(*) FROM dbo.teams)<>24 OR (SELECT COUNT(*) FROM dbo.matches)<>46 OR (SELECT COUNT(*) FROM dbo.players)<>196 OR (SELECT COUNT(*) FROM dbo.match_events)<>252 THROW 50025,'Unexpected reference import counts',1;"
           python3 java-web/scripts/reference-smoke.py http://127.0.0.1:8080/football
+      - name: Verify new admin workspace and registration workflow
+        run: python3 java-web/scripts/workspace-smoke.py http://127.0.0.1:8080/football
       - name: Container logs
         if: failure()
         run: |

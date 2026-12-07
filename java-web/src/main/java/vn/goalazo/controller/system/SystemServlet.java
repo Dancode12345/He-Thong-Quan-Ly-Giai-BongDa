@@ -15,7 +15,7 @@ public final class SystemServlet extends HttpServlet {
         if("POST".equals(req.getMethod())){
             String action=req.getParameter("action");
             if("grant".equals(action)||"revoke".equals(action))return "staff";
-            if("create".equals(action)||"toggle".equals(action))return "accounts";
+            if("create".equals(action)||"toggle".equals(action)||"reset_password".equals(action))return "accounts";
         }
         String tab=req.getParameter("tab");
         return switch(tab==null?"":tab){case "staff","audit","accounts" -> tab;default -> "accounts";};
