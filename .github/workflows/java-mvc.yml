@@ -49,6 +49,17 @@ jobs:
             docker exec -i -e SQLCMDPASSWORD football-sql-ci /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -d QL_GIAIBONGDA_KHANHHOA -C -b -f 65001 < "$f"
           done
           docker exec -e SQLCMDPASSWORD football-sql-ci /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -d QL_GIAIBONGDA_KHANHHOA -C -b -Q "IF (SELECT COUNT(*) FROM sys.tables WHERE schema_id=SCHEMA_ID('dbo')) <> 21 OR (SELECT COUNT(*) FROM dbo.teams) <> 10 OR (SELECT COUNT(*) FROM dbo.matches) <> 1 THROW 50001, 'Unexpected demo counts', 1; ALTER ROLE db_owner DROP MEMBER football_app; ALTER ROLE db_datareader ADD MEMBER football_app; ALTER ROLE db_datawriter ADD MEMBER football_app;"
+      - name: Create disposable CI administrator
+        run: |
+          set -euo pipefail
+          export FOOTBALL_BOOTSTRAP_USER=ci_admin
+          export FOOTBALL_BOOTSTRAP_EMAIL=ci_admin@example.invalid
+          export FOOTBALL_BOOTSTRAP_NAME="CI Administrator"
+          export FOOTBALL_BOOTSTRAP_PASSWORD="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+          echo "::add-mask::$FOOTBALL_BOOTSTRAP_PASSWORD"
+          cd java-web
+          ./mvnw -B compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java -Dexec.mainClass=vn.goalazo.tools.BootstrapAdmin
+          printf 'FOOTBALL_BOOTSTRAP_USER=%s\nFOOTBALL_BOOTSTRAP_PASSWORD=%s\n' "$FOOTBALL_BOOTSTRAP_USER" "$FOOTBALL_BOOTSTRAP_PASSWORD" >> "$GITHUB_ENV"
       - name: Start embedded Tomcat and test SQL Server HTTP endpoints
         run: |
           set -euo pipefail

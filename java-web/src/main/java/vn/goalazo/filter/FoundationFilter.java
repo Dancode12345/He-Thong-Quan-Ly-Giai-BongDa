@@ -1,25 +1,46 @@
 package vn.goalazo.filter;
+
 import jakarta.servlet.*;
 import jakarta.servlet.annotation.WebFilter;
 import jakarta.servlet.http.*;
 import java.io.IOException;
+import java.sql.SQLException;
+import java.util.Set;
+import vn.goalazo.security.*;
+import vn.goalazo.dao.system.AuthDao;
 
 @WebFilter("/*")
 public final class FoundationFilter implements Filter {
-    @Override public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain) throws IOException, ServletException {
-        request.setCharacterEncoding("UTF-8");
-        response.setCharacterEncoding("UTF-8");
-        HttpServletRequest req=(HttpServletRequest)request;
-        HttpServletResponse res=(HttpServletResponse)response;
+    // Fail closed until each member's routes have passed a security review.
+    private static final Set<String> WRITE_ROUTES=Set.of("/login","/logout","/account/password","/manage/system");
+    private static final Set<String> MANAGE_ROUTES=Set.of("/manage","/manage/system");
+    @Override public void doFilter(ServletRequest request,ServletResponse response,FilterChain chain)throws IOException,ServletException{
+        request.setCharacterEncoding("UTF-8");response.setCharacterEncoding("UTF-8");
+        HttpServletRequest req=(HttpServletRequest)request;HttpServletResponse res=(HttpServletResponse)response;
         res.setHeader("X-Content-Type-Options","nosniff");
         res.setHeader("X-Frame-Options","DENY");
         res.setHeader("Referrer-Policy","same-origin");
         res.setHeader("Content-Security-Policy","default-src 'self'; style-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
-        // Read-only starter. Do not remove until authentication, scoped authorization and CSRF protection are integrated.
-        String method=req.getMethod();
-        if (!"GET".equals(method) && !"HEAD".equals(method)) { res.sendError(405); return; }
-        String path=req.getRequestURI().substring(req.getContextPath().length());
-        if (path.equals("/manage") || path.startsWith("/manage/")) { res.sendError(403); return; }
+        String path=req.getServletPath();
+        boolean manage=path.equals("/manage")||path.startsWith("/manage/");
+        boolean account=path.startsWith("/account/")||path.equals("/logout");
+        boolean login=path.equals("/login");
+        String method=req.getMethod();boolean post="POST".equals(method);
+        if(!"GET".equals(method)&&!"HEAD".equals(method)&&(!post||!WRITE_ROUTES.contains(path))){res.sendError(405);return;}
+        if(manage&&!MANAGE_ROUTES.contains(path)){res.sendError(403);return;}
+        Viewer v=SessionAuth.cached(req);
+        if(manage||account||login){
+            res.setHeader("Cache-Control","no-store");
+            if(v!=null){
+                try{v=new AuthDao().refresh(v);}
+                catch(SQLException e){req.getServletContext().log("Auth refresh failed; SQLState="+e.getSQLState());res.sendError(503);return;}
+                if(v==null)SessionAuth.end(req);else req.getSession(false).setAttribute(SessionAuth.USER,v);
+            }
+            if((manage||account)&&v==null){res.sendError(403);return;}
+        }
+        if(v!=null){req.setAttribute("viewer",v);res.setHeader("Cache-Control","no-store");}
+        if(post&&!SessionAuth.valid(req)){res.sendError(403);return;}
+        if(v!=null||login){req.setAttribute("csrf",SessionAuth.token(req.getSession(true)));}
         chain.doFilter(request,response);
     }
 }

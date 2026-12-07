@@ -1,0 +1,10 @@
+"use strict";
+document.addEventListener("DOMContentLoaded",()=>{
+  document.querySelectorAll("[data-password-toggle]").forEach(b=>b.addEventListener("click",()=>{
+    const field=b.parentElement.querySelector("input"),show=field.type==="password";
+    field.type=show?"text":"password";b.textContent=show?"Ẩn":"Hiện";b.setAttribute("aria-pressed",String(show));
+  }));
+  document.querySelectorAll("form[data-confirm]").forEach(f=>f.addEventListener("submit",e=>{
+    if(!window.confirm(f.dataset.confirm))e.preventDefault();
+  }));
+});
