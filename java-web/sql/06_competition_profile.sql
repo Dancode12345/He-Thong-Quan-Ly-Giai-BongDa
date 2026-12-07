@@ -30,7 +30,14 @@ BEGIN
       SELECT @old=name FROM sys.check_constraints
       WHERE parent_object_id=OBJECT_ID(N'dbo.seasons')
         AND definition LIKE N'%format%' AND definition LIKE N'%roundrobin%' AND definition LIKE N'%groups%' AND definition NOT LIKE N'%knockout%';
-    IF @old IS NOT NULL EXEC(N'ALTER TABLE dbo.seasons DROP CONSTRAINT '+QUOTENAME(@old));
+    IF @old IS NOT NULL
+    BEGIN
+        DECLARE @sql NVARCHAR(MAX);
+        SET @sql = N'ALTER TABLE dbo.seasons DROP CONSTRAINT '
+                   + QUOTENAME(@old);
+
+        EXEC sys.sp_executesql @sql;
+    END;
     ALTER TABLE dbo.seasons WITH CHECK ADD CONSTRAINT ck_seasons_format_v2
         CHECK(format IN ('roundrobin','groups','knockout','double_roundrobin'));
 END;
