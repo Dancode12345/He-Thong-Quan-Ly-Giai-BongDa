@@ -27,6 +27,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   document.querySelectorAll("[data-filter-root]").forEach(root=>{
     const search=root.querySelector("[data-search]"),group=root.querySelector("[data-group]"),category=root.querySelector("[data-category]"),order=root.querySelector("[data-order]"),reset=root.querySelector("[data-reset]");
     const cards=[...root.querySelectorAll("[data-filter-item]")],counter=root.querySelector("[data-filter-count]"),empty=root.querySelector("[data-filter-empty]");
+    if(group&&group.options.length===1){[...new Set(cards.map(c=>c.dataset.groupValue).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"vi")).forEach(value=>group.add(new Option(value,value)));}
     const norm=s=>(s||"").normalize("NFD").replace(/\p{Diacritic}/gu,"").toLocaleLowerCase("vi").replace(/đ/g,"d");
     function filter(){const q=norm(search?.value).trim();let count=0;
       cards.forEach(c=>{const ok=(!q||norm(c.textContent).includes(q))&&(!group||!group.value||c.dataset.groupValue===group.value)&&(!category||!category.value||c.dataset.categoryValue===category.value);c.hidden=!ok;if(ok)count++;});

@@ -12,8 +12,8 @@ import vn.goalazo.dao.system.AuthDao;
 @WebFilter("/*")
 public final class FoundationFilter implements Filter {
     // Fail closed until each member's routes have passed a security review.
-    private static final Set<String> WRITE_ROUTES=Set.of("/login","/logout","/account/password","/manage/system");
-    private static final Set<String> MANAGE_ROUTES=Set.of("/manage","/manage/system");
+    private static final Set<String> WRITE_ROUTES=Set.of("/login","/logout","/account/password","/manage/system","/manage/competitions","/manage/data");
+    private static final Set<String> MANAGE_ROUTES=Set.of("/manage","/manage/system","/manage/competitions","/manage/data","/manage/export");
     @Override public void doFilter(ServletRequest request,ServletResponse response,FilterChain chain)throws IOException,ServletException{
         request.setCharacterEncoding("UTF-8");response.setCharacterEncoding("UTF-8");
         HttpServletRequest req=(HttpServletRequest)request;HttpServletResponse res=(HttpServletResponse)response;
@@ -39,7 +39,7 @@ public final class FoundationFilter implements Filter {
             if((manage||account)&&v==null){res.sendError(403);return;}
         }
         if(v!=null){req.setAttribute("viewer",v);res.setHeader("Cache-Control","no-store");}
-        if(post&&!SessionAuth.valid(req)){res.sendError(403);return;}
+        if(post){try{if(!SessionAuth.valid(req)){res.sendError(403);return;}}catch(IllegalStateException e){res.sendError(413);return;}}
         if(v!=null||login){req.setAttribute("csrf",SessionAuth.token(req.getSession(true)));}
         chain.doFilter(request,response);
     }
