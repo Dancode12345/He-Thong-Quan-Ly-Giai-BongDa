@@ -13,3 +13,7 @@ Chạy `./run.cmd` từ thư mục gốc trên Windows (PowerShell: `.\run.cmd`)
 - MOD-08-04: nhật ký thao tác và xuất CSV. Chạy `sql/04_audit_append_only.sql` một lần trong SSMS với quyền quản trị, đúng database QL_GIAIBONGDA_KHANHHOA. Không chạy lại seed. Trigger chống UPDATE/DELETE; DENY cho football_app nếu không là db_owner. DBA vẫn có thể thay đổi bảo vệ; không coi là nhật ký bất biến tuyệt đối.
 
 Kiểm thử: đăng nhập admin, tạo giải/mùa nháp, sửa quy tắc, công bố, thêm sân, tạo thông báo rồi công bố, kiểm tra trang công khai; nhập CSV mẫu và thử lô lỗi; kiểm tra lịch sử, xuất CSV, thử quyền tài khoản thường. Chạy Maven verify và kiểm thử tích hợp trước khi merge vào develop. Không lưu mật khẩu hoặc dữ liệu riêng lên GitHub.
+
+## Giao diện điều hành
+
+Quản trị tổ chức theo từng màn hình riêng, dựa trên Do-An-Chuyen-Nganh: Giải đấu (mùa giải/thể thức hoặc danh mục giải), Sân thi đấu, Thông báo, Tài khoản, Nhân sự & phân quyền, Nhập/xuất, Nhật ký. Thao tác lưu giữ nguyên màn hình. Biểu mẫu tạo/sửa mở khi cần. Không thay đổi schema hay quyền truy cập nghiệp vụ.

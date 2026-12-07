@@ -43,7 +43,23 @@ login(b, username, password)
 html = request(b, '/manage')
 assert 'Tổng quan' in html and 'Xin chào' in html
 system = request(b, '/manage/system')
-assert 'Tài khoản, phân quyền' in unescape(system)
+assert 'Quản lý tài khoản' in unescape(system)
+assert 'name="action" value="grant"' not in system
+staff = request(b, '/manage/system?tab=staff')
+assert 'Phân công nhân sự' in staff and 'name="action" value="grant"' in staff
+assert 'name="action" value="create"' not in staff
+assert 'Nhật ký hoạt động' in request(b, '/manage/system?tab=audit')
+for tab in ('competitions','seasons','venues','announcements'):
+    workspace = request(b, '/manage/competitions?tab='+tab)
+    for other in ('competitions','seasons','venues','announcements'):
+        assert ('id="'+other+'"' in workspace) == (other==tab), (tab,other)
+assert 'id="seasons"' in request(b, '/manage/competitions')
+assert 'Nhập và xuất dữ liệu' in request(b, '/manage/data')
+comp = request(b, '/manage/competitions?tab=competitions')
+comp_name = 'UI regression '+secrets.token_hex(4)
+request(b, '/manage/competitions', dict(csrf=csrf(comp), action='competition_create', name=comp_name, organizer='CI', description='Layout test'), expected=303)
+assert comp_name in request(b, '/manage/competitions?tab=competitions')
+print('PASS separated admin workspaces and competition creation')
 token = csrf(system)
 request(b, '/manage/system', dict(action='create'), expected=403)
 member = 'ci_user_' + secrets.token_hex(5)
@@ -61,7 +77,7 @@ login(guest, member, member_password, 401)
 login(guest, member, replacement)
 request(guest, '/logout', dict(csrf=csrf(request(guest, '/manage'))), expected=303)
 request(guest, '/manage', expected=403)
-assert 'PASSWORD_CHANGED' in request(b, '/manage/system')
+assert 'PASSWORD_CHANGED' in request(b, '/manage/system?tab=audit')
 request(b, '/logout', dict(csrf=csrf(request(b, '/manage'))), expected=303)
 request(b, '/manage', expected=403)
 print('PASS authentication: invalid password, CSRF, admin dashboard, user creation, denied admin access, password change, logout and audit')
