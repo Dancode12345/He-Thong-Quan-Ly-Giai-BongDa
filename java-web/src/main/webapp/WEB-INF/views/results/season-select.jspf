@@ -1,0 +1,4 @@
+<form class="workspace-select" method="get" action="<c:url value='${pagePath}'/>">
+<label>Mùa giải <select name="season" class="site-select"><c:forEach items="${seasons}" var="s"><option value="<c:out value='${s.season_id}'/>" <c:if test="${s.season_id eq seasonId}">selected</c:if>><c:out value="${s.competition}"/> — <c:out value="${s.name}"/></option></c:forEach></select></label><button class="site-button site-button-primary">Xem</button>
+</form>
+<c:if test="${param.saved eq '1'}"><p class="auth-success">Đã lưu thao tác.</p></c:if>

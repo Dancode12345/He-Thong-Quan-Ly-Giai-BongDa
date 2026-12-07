@@ -1,0 +1,1 @@
+<label>Đội <select name="team" required><c:forEach items="${teams}" var="t"><option value="<c:out value='${t.team_id}'/>"><c:out value="${t.name}"/></option></c:forEach></select></label>

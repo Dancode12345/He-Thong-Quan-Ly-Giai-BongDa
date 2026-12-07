@@ -12,8 +12,8 @@ import vn.goalazo.dao.system.AuthDao;
 @WebFilter("/*")
 public final class FoundationFilter implements Filter {
     // Fail closed until each member's routes have passed a security review.
-    private static final Set<String> WRITE_ROUTES=Set.of("/registration","/login","/logout","/account/password","/manage/system","/manage/competitions","/manage/data","/manage/roster","/manage/fixtures","/manage/content","/manage/staff");
-    private static final Set<String> MANAGE_ROUTES=Set.of("/manage","/manage/system","/manage/competitions","/manage/data","/manage/export","/manage/roster","/manage/fixtures","/manage/content","/manage/staff");
+    private static final Set<String> WRITE_ROUTES=Set.of("/registration","/login","/logout","/account/password","/manage/system","/manage/competitions","/manage/data","/manage/roster","/manage/fixtures","/manage/content","/manage/staff","/manage/results","/manage/discipline");
+    private static final Set<String> MANAGE_ROUTES=Set.of("/manage","/manage/system","/manage/competitions","/manage/data","/manage/export","/manage/roster","/manage/fixtures","/manage/content","/manage/staff","/manage/results","/manage/discipline");
     @Override public void doFilter(ServletRequest request,ServletResponse response,FilterChain chain)throws IOException,ServletException{
         request.setCharacterEncoding("UTF-8");response.setCharacterEncoding("UTF-8");
         HttpServletRequest req=(HttpServletRequest)request;HttpServletResponse res=(HttpServletResponse)response;
