@@ -115,7 +115,7 @@ Mỗi thành viên commit công việc thực tế trên nhánh riêng, tạo Pu
 
 ## 8. Trạng thái và tài liệu
 
-Nền tảng Java MVC, cơ sở dữ liệu, giao diện dùng chung, UTF-8 và lệnh chạy một bước đã được thiết lập. Các trang công khai đọc dữ liệu SQL Server. Đăng nhập, phân quyền, thao tác quản trị và 36 module nghiệp vụ vẫn cần tiếp tục hoàn thiện. Bảng xếp hạng là tạm tính; dữ liệu demo không phải kết quả chính thức.
+Nền tảng Java MVC, cơ sở dữ liệu, giao diện dùng chung, UTF-8 và lệnh chạy một bước đã được thiết lập. Các trang công khai đọc dữ liệu SQL Server. Nhánh kiểm thử Duy Đan bổ sung đăng nhập, đổi mật khẩu, dashboard và tài khoản. Xem [hướng dẫn tạo quản trị viên](java-web/docs/DUYDAN_AUTH.md). Các module nghiệp vụ còn lại vẫn cần tiếp tục hoàn thiện. Bảng xếp hạng là tạm tính; dữ liệu demo không phải kết quả chính thức.
 
 - [Cài đặt Java MVC và SQL Server chi tiết](java-web/README.md)
 - [Danh sách module đề xuất và Git workflow](java-web/docs/TEAM_WORKFLOW.md) (đối chiếu phân công chính thức của nhóm)
