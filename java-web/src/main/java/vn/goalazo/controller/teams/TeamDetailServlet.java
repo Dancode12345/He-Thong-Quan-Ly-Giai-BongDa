@@ -43,9 +43,9 @@ public final class TeamDetailServlet extends HttpServlet {
         try {
             long teamId = TeamsRequestSupport.requirePositiveLong(req.getParameter("id"), "mã đội bóng");
             Team team = teamService.getPublicApprovedTeam(teamId);
-            List<Player> players = playerService.listPublicOfficialPlayers(teamId);
-
             List<SeasonOption> seasons = new SeasonDao().findPublic();
+            if(seasons.stream().noneMatch(s->s.getId()==team.getSeasonId())){resp.sendError(404);return;}
+            List<Player> players = playerService.listPublicOfficialPlayers(teamId);
             req.setAttribute("seasons", seasons);
             req.setAttribute("selectedSeason", team.getSeasonId());
             for (SeasonOption s : seasons) {
@@ -58,7 +58,7 @@ public final class TeamDetailServlet extends HttpServlet {
             req.setAttribute("players", players);
             req.getRequestDispatcher("/WEB-INF/views/teams/detail.jsp").forward(req, resp);
         } catch (IllegalArgumentException e) {
-            TeamsRequestSupport.forwardError(req, resp, HttpServletResponse.SC_BAD_REQUEST, e.getMessage());
+            resp.sendError(HttpServletResponse.SC_NOT_FOUND);
         } catch (SQLException e) {
             getServletContext().log("Team detail query failed; SQLState=" + e.getSQLState());
             TeamsRequestSupport.forwardError(req, resp, HttpServletResponse.SC_SERVICE_UNAVAILABLE,
