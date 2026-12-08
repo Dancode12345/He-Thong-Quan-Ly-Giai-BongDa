@@ -84,6 +84,8 @@ jobs:
           python3 java-web/scripts/reference-smoke.py http://127.0.0.1:8080/football
       - name: Verify new admin workspace and registration workflow
         run: python3 java-web/scripts/workspace-smoke.py http://127.0.0.1:8080/football
+      - name: Verify teams and lineup write transactions
+        run: python3 java-web/scripts/teams-write-smoke.py http://127.0.0.1:8080/football
       - name: Container logs
         if: failure()
         run: |

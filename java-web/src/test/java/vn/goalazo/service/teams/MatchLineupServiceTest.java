@@ -73,6 +73,8 @@ final class MatchLineupServiceTest {
         assertEquals(5, saved.stream().filter(e -> MatchLineupEntry.STATUS_ON_FIELD.equals(e.getMatchStatus())).count());
         assertEquals(1, saved.stream().filter(e -> MatchLineupEntry.STATUS_BENCH.equals(e.getMatchStatus())).count());
 
+        assertThrows(IllegalStateException.class, () -> lineupService.approveLineup(admin,501L,teamAId));
+        assertThrows(SecurityException.class, () -> lineupService.getLineupForManage(coachB,500L,teamAId));
         // Unassigned referee cannot approve
         assertThrows(SecurityException.class, () -> lineupService.approveLineup(otherRef, 500L, teamAId));
 

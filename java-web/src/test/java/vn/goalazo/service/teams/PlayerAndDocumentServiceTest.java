@@ -121,6 +121,12 @@ final class PlayerAndDocumentServiceTest {
         docService.verifyDocument(admin, d3.getDocumentId(), PlayerDocument.STATUS_APPROVED);
         assertTrue(repos.playerRepo.findById(p.getPlayerId()).orElseThrow().isEligible());
 
+        // A pending replacement immediately invalidates eligibility.
+        PlayerDocument replacement=docService.submitDocument(coachA,p.getPlayerId(),"identity","private/s1/t1/replacement.enc");
+        assertFalse(repos.playerRepo.findById(p.getPlayerId()).orElseThrow().isEligible());
+        docService.verifyDocument(admin,replacement.getDocumentId(),PlayerDocument.STATUS_APPROVED);
+        assertTrue(repos.playerRepo.findById(p.getPlayerId()).orElseThrow().isEligible());
+
         // Reject medical -> flips back to eligible = false
         docService.verifyDocument(admin, d2.getDocumentId(), PlayerDocument.STATUS_REJECTED);
         assertFalse(repos.playerRepo.findById(p.getPlayerId()).orElseThrow().isEligible());
