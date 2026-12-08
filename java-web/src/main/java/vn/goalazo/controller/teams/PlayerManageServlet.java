@@ -1,130 +1,49 @@
 package vn.goalazo.controller.teams;
-
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
-import jakarta.servlet.http.HttpServlet;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import vn.goalazo.dao.teams.JdbcPlayerDao;
-import vn.goalazo.dao.teams.JdbcPlayerDocumentDao;
-import vn.goalazo.dao.teams.JdbcTeamDao;
-import vn.goalazo.model.teams.Player;
-import vn.goalazo.model.teams.PlayerDocument;
-import vn.goalazo.model.teams.TeamsActor;
-import vn.goalazo.service.teams.PlayerDocumentService;
-import vn.goalazo.service.teams.PlayerService;
-
+import jakarta.servlet.http.*;
+import vn.goalazo.dao.teams.*;
+import vn.goalazo.model.teams.*;
+import vn.goalazo.service.teams.*;
 import java.io.IOException;
 import java.sql.SQLException;
-import java.time.LocalDate;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import static vn.goalazo.controller.teams.TeamsRequestSupport.*;
 
-/**
- * Management controller for MOD-03-01 (players & positions),
- * MOD-03-02 (identity/medical/insurance document checks), and MOD-03-03 (jersey numbers 1..99).
- */
 @WebServlet("/manage/teams/players")
 public final class PlayerManageServlet extends HttpServlet {
-    private final PlayerService playerService;
-    private final PlayerDocumentService documentService;
-
-    public PlayerManageServlet() {
-        JdbcTeamDao teamDao = new JdbcTeamDao();
-        JdbcPlayerDao playerDao = new JdbcPlayerDao();
-        JdbcPlayerDocumentDao docDao = new JdbcPlayerDocumentDao();
-        this.playerService = new PlayerService(teamDao, playerDao);
-        this.documentService = new PlayerDocumentService(teamDao, playerDao, docDao);
+    private final PlayerService players=new PlayerService(new JdbcTeamDao(),new JdbcPlayerDao());
+    private final PlayerDocumentService docs=new PlayerDocumentService(new JdbcTeamDao(),new JdbcPlayerDao(),new JdbcPlayerDocumentDao());
+    @Override protected void doGet(HttpServletRequest req,HttpServletResponse res)throws ServletException,IOException{
+        try{
+            long tid=requirePositiveLong(req.getParameter("teamId"),"đội bóng");Team team=team(tid);long sid=team.getSeasonId();var a=manager(viewer(req),sid);var s=season(sid);
+            List<Player> roster=players.listTeamPlayersForManage(a,tid);
+            Map<Long,List<PlayerDocument>> map=new HashMap<>();for(var p:roster)map.put(p.getPlayerId(),docs.listDocumentsForManage(a,p.getPlayerId()));
+            req.setAttribute("teamId",tid);req.setAttribute("team",team);req.setAttribute("seasonId",sid);req.setAttribute("players",roster);req.setAttribute("docsByPlayer",map);
+            req.setAttribute("organizer",a.isOrganizer());req.setAttribute("rosterEditable",s.isRosterEditable()&&(a.isOrganizer()||!s.isRegistrationClosed()));
+            req.setAttribute("title","Quản lý cầu thủ & hồ sơ");req.setAttribute("pagePath","/manage/teams/players");req.setAttribute("scoped",false);
+            req.getRequestDispatcher("/WEB-INF/views/teams/manage-players.jsp").forward(req,res);
+        }catch(SecurityException|IllegalArgumentException|IllegalStateException|SQLException e){fail(req,res,e);}
     }
-
-    @Override
-    protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        TeamsActor actor = TeamsRequestSupport.resolveActor(req);
-        req.setAttribute("pagePath", "/teams");
-        req.setAttribute("scoped", false);
-        req.setAttribute("title", "Quản lý cầu thủ & hồ sơ");
-        try {
-            long teamId = TeamsRequestSupport.requirePositiveLong(req.getParameter("teamId"), "đội bóng");
-            List<Player> players = playerService.listTeamPlayersForManage(actor, teamId);
-            Map<Long, List<PlayerDocument>> docsByPlayer = new HashMap<>();
-            for (Player p : players) {
-                docsByPlayer.put(p.getPlayerId(), documentService.listDocumentsForManage(actor, p.getPlayerId()));
-            }
-            req.setAttribute("teamId", teamId);
-            req.setAttribute("players", players);
-            req.setAttribute("docsByPlayer", docsByPlayer);
-            req.getRequestDispatcher("/WEB-INF/views/teams/manage-players.jsp").forward(req, resp);
-        } catch (SecurityException e) {
-            TeamsRequestSupport.forwardError(req, resp, HttpServletResponse.SC_FORBIDDEN, e.getMessage());
-        } catch (IllegalArgumentException e) {
-            TeamsRequestSupport.forwardError(req, resp, HttpServletResponse.SC_BAD_REQUEST, e.getMessage());
-        } catch (SQLException e) {
-            getServletContext().log("Manage players query failed; SQLState=" + e.getSQLState());
-            TeamsRequestSupport.forwardError(req, resp, HttpServletResponse.SC_SERVICE_UNAVAILABLE,
-                "Lỗi kết nối cơ sở dữ liệu.");
-        }
-    }
-
-    @Override
-    protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        TeamsActor actor = TeamsRequestSupport.resolveActor(req);
-        String action = req.getParameter("action");
-        try {
-            if (action == null || action.isBlank()) {
-                throw new IllegalArgumentException("Thiếu tham số action.");
-            }
-            long teamId = TeamsRequestSupport.requirePositiveLong(req.getParameter("teamId"), "đội bóng");
-            switch (action) {
-                case "register_player" -> {
-                    LocalDate birthDate = TeamsRequestSupport.optionalDate(req.getParameter("birthDate"), "ngày sinh");
-                    Integer jersey = TeamsRequestSupport.optionalInt(req.getParameter("jerseyNumber"), "số áo");
-                    playerService.registerPlayer(actor, teamId, req.getParameter("fullName"), birthDate,
-                        req.getParameter("position"), jersey);
-                }
-                case "update_player" -> {
-                    long playerId = TeamsRequestSupport.requirePositiveLong(req.getParameter("playerId"), "cầu thủ");
-                    LocalDate birthDate = TeamsRequestSupport.optionalDate(req.getParameter("birthDate"), "ngày sinh");
-                    Integer jersey = TeamsRequestSupport.optionalInt(req.getParameter("jerseyNumber"), "số áo");
-                    playerService.updatePlayer(actor, playerId, req.getParameter("fullName"), birthDate,
-                        req.getParameter("position"), jersey);
-                }
-                case "delete_player" -> {
-                    long playerId = TeamsRequestSupport.requirePositiveLong(req.getParameter("playerId"), "cầu thủ");
-                    playerService.deletePlayer(actor, playerId);
-                }
-                case "assign_jersey" -> {
-                    long playerId = TeamsRequestSupport.requirePositiveLong(req.getParameter("playerId"), "cầu thủ");
-                    Integer jersey = TeamsRequestSupport.optionalInt(req.getParameter("jerseyNumber"), "số áo");
-                    playerService.assignJerseyNumber(actor, playerId, jersey);
-                }
-                case "swap_jersey" -> {
-                    long playerAId = TeamsRequestSupport.requirePositiveLong(req.getParameter("playerAId"), "cầu thủ A");
-                    long playerBId = TeamsRequestSupport.requirePositiveLong(req.getParameter("playerBId"), "cầu thủ B");
-                    playerService.swapJerseyNumbers(actor, teamId, playerAId, playerBId);
-                }
-                case "submit_document" -> {
-                    long playerId = TeamsRequestSupport.requirePositiveLong(req.getParameter("playerId"), "cầu thủ");
-                    documentService.submitDocument(actor, playerId, req.getParameter("docType"),
-                        req.getParameter("privateFileKey"));
-                }
-                case "verify_document" -> {
-                    long docId = TeamsRequestSupport.requirePositiveLong(req.getParameter("documentId"), "giấy tờ");
-                    documentService.verifyDocument(actor, docId, req.getParameter("verifyStatus"));
-                }
-                default -> throw new IllegalArgumentException("Thao tác không được hỗ trợ: " + action);
-            }
-            resp.sendRedirect(req.getContextPath() + "/manage/teams/players?teamId=" + teamId);
-        } catch (SecurityException e) {
-            TeamsRequestSupport.forwardError(req, resp, HttpServletResponse.SC_FORBIDDEN, e.getMessage());
-        } catch (IllegalArgumentException e) {
-            TeamsRequestSupport.forwardError(req, resp, HttpServletResponse.SC_BAD_REQUEST, e.getMessage());
-        } catch (IllegalStateException e) {
-            TeamsRequestSupport.forwardError(req, resp, HttpServletResponse.SC_CONFLICT, e.getMessage());
-        } catch (SQLException e) {
-            getServletContext().log("Manage players action failed; SQLState=" + e.getSQLState());
-            TeamsRequestSupport.forwardError(req, resp, HttpServletResponse.SC_SERVICE_UNAVAILABLE,
-                "Không thể cập nhật dữ liệu cầu thủ.");
-        }
+    @Override protected void doPost(HttpServletRequest req,HttpServletResponse res)throws ServletException,IOException{
+        try{
+            viewer(req);String action=req.getParameter("action");if(action==null)throw new IllegalArgumentException("Thiếu thao tác.");
+            long tid=requirePositiveLong(req.getParameter("teamId"),"đội bóng");long sid=team(tid).getSeasonId();
+            write(req,sid,action,"teams",v->{
+                team(tid,sid);var a=manager(v,sid);
+                players.listTeamPlayersForManage(a,tid);
+                switch(action){
+                    case "register_player"->players.registerPlayer(a,tid,req.getParameter("fullName"),optionalDate(req.getParameter("birthDate"),"ngày sinh"),req.getParameter("position"),optionalInt(req.getParameter("jerseyNumber"),"số áo"));
+                    case "update_player"->players.updatePlayer(a,player(requirePositiveLong(req.getParameter("playerId"),"cầu thủ"),tid),req.getParameter("fullName"),optionalDate(req.getParameter("birthDate"),"ngày sinh"),req.getParameter("position"),optionalInt(req.getParameter("jerseyNumber"),"số áo"));
+                    case "delete_player"->players.deletePlayer(a,player(requirePositiveLong(req.getParameter("playerId"),"cầu thủ"),tid));
+                    case "assign_jersey"->players.assignJerseyNumber(a,player(requirePositiveLong(req.getParameter("playerId"),"cầu thủ"),tid),optionalInt(req.getParameter("jerseyNumber"),"số áo"));
+                    case "swap_jersey"->players.swapJerseyNumbers(a,tid,requirePositiveLong(req.getParameter("playerAId"),"cầu thủ A"),requirePositiveLong(req.getParameter("playerBId"),"cầu thủ B"));
+                    case "submit_document"->docs.submitDocument(a,player(requirePositiveLong(req.getParameter("playerId"),"cầu thủ"),tid),req.getParameter("docType"),req.getParameter("privateFileKey"));
+                    case "verify_document"->docs.verifyDocument(a,document(requirePositiveLong(req.getParameter("documentId"),"giấy tờ"),tid),req.getParameter("verifyStatus"));
+                    default->throw new IllegalArgumentException("Thao tác không hợp lệ.");
+                }return tid;
+            });
+            redirect(req,res,"/manage/teams/players?teamId="+tid+"&saved=1");
+        }catch(SecurityException|IllegalArgumentException|IllegalStateException|SQLException e){fail(req,res,e);}
     }
 }

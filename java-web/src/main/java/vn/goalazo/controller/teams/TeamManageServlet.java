@@ -1,107 +1,54 @@
 package vn.goalazo.controller.teams;
-
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
-import jakarta.servlet.http.HttpServlet;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import vn.goalazo.dao.teams.JdbcPlayerDao;
-import vn.goalazo.dao.teams.JdbcTeamDao;
-import vn.goalazo.model.teams.Team;
-import vn.goalazo.model.teams.TeamsActor;
-import vn.goalazo.service.TeamLogos;
+import jakarta.servlet.http.*;
+import vn.goalazo.dao.teams.*;
+import vn.goalazo.model.teams.*;
 import vn.goalazo.service.teams.TeamService;
-
 import java.io.IOException;
 import java.sql.SQLException;
 import java.util.List;
+import static vn.goalazo.controller.teams.TeamsRequestSupport.*;
 
-/**
- * Management controller for MOD-02-01 (register), MOD-02-02 (review/revision),
- * MOD-02-03 (club profile/kits/staff) and MOD-02-04 (close registration & official roster).
- * Protected under /manage/teams (FoundationFilter keeps it locked until auth/CSRF is integrated).
- */
 @WebServlet("/manage/teams")
 public final class TeamManageServlet extends HttpServlet {
-    private final TeamService teamService;
-
-    public TeamManageServlet() {
-        this(new TeamService(new JdbcTeamDao(), new JdbcPlayerDao()));
-    }
-
-    TeamManageServlet(TeamService teamService) {
-        this.teamService = teamService;
-    }
-
-    @Override
-    protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        TeamsActor actor = TeamsRequestSupport.resolveActor(req);
-        req.setAttribute("teamLogos", TeamLogos.BY_CODE);
-        req.setAttribute("pagePath", "/teams");
-        req.setAttribute("scoped", false);
-        req.setAttribute("title", "Quản lý đội bóng");
-        try {
-            long seasonId = TeamsRequestSupport.requirePositiveLong(req.getParameter("season"), "mùa giải");
-            List<Team> teams = teamService.getSeasonTeamsForManage(actor, seasonId);
-            req.setAttribute("selectedSeason", seasonId);
-            req.setAttribute("teams", teams);
-            req.getRequestDispatcher("/WEB-INF/views/teams/manage-teams.jsp").forward(req, resp);
-        } catch (SecurityException e) {
-            TeamsRequestSupport.forwardError(req, resp, HttpServletResponse.SC_FORBIDDEN, e.getMessage());
-        } catch (IllegalArgumentException e) {
-            TeamsRequestSupport.forwardError(req, resp, HttpServletResponse.SC_BAD_REQUEST, e.getMessage());
-        } catch (SQLException e) {
-            getServletContext().log("Manage teams query failed; SQLState=" + e.getSQLState());
-            TeamsRequestSupport.forwardError(req, resp, HttpServletResponse.SC_SERVICE_UNAVAILABLE,
-                "Lỗi kết nối cơ sở dữ liệu.");
-        }
-    }
-
-    @Override
-    protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        TeamsActor actor = TeamsRequestSupport.resolveActor(req);
-        String action = req.getParameter("action");
-        try {
-            if (action == null || action.isBlank()) {
-                throw new IllegalArgumentException("Thiếu tham số action.");
+    private final TeamService service=new TeamService(new JdbcTeamDao(),new JdbcPlayerDao());
+    @Override protected void doGet(HttpServletRequest req,HttpServletResponse res)throws ServletException,IOException{
+        try{
+            var v=viewer(req);var choices=available(v);req.setAttribute("availableSeasons",choices);
+            if(choices.isEmpty()&&!v.isSuperAdmin())throw new SecurityException("Chưa có quyền tại mùa giải nào.");
+            if(!choices.isEmpty()){
+                long sid=req.getParameter("season")==null?choices.get(0).getId():requirePositiveLong(req.getParameter("season"),"mùa giải");
+                if(choices.stream().noneMatch(s->s.getId()==sid))throw new SecurityException("Không có quyền trong mùa giải.");
+                var s=season(sid);var a=actor(v,sid,"admin","secretary","coach","referee");
+                req.setAttribute("selectedSeason",sid);req.setAttribute("seasonInfo",s);
+                req.setAttribute("organizer",a.isOrganizer());req.setAttribute("rosterEditable",s.isRosterEditable()&&(a.isOrganizer()||!s.isRegistrationClosed())&&!a.isReferee());
+                req.setAttribute("canRegister",s.isRosterEditable()&&!s.isRegistrationClosed()&&!a.isReferee());
+                req.setAttribute("teams",a.isReferee()?List.of():service.getSeasonTeamsForManage(a,sid));
+                req.setAttribute("matchLinks",matchLinks(v,s));
+                if(a.isOrganizer())req.setAttribute("coaches",coachOptions(s));
             }
-            long seasonId = TeamsRequestSupport.requirePositiveLong(req.getParameter("seasonId"), "mùa giải");
-            switch (action) {
-                case "register" -> teamService.registerTeam(
-                    actor, seasonId,
-                    req.getParameter("name"), req.getParameter("shortName"),
-                    req.getParameter("city"), req.getParameter("homeColor"),
-                    req.getParameter("awayColor"), req.getParameter("coachName"),
-                    req.getParameter("managementJson")
-                );
-                case "review" -> {
-                    long teamId = TeamsRequestSupport.requirePositiveLong(req.getParameter("teamId"), "đội bóng");
-                    teamService.reviewTeam(actor, teamId, req.getParameter("status"), req.getParameter("reviewNote"));
-                }
-                case "update_profile" -> {
-                    long teamId = TeamsRequestSupport.requirePositiveLong(req.getParameter("teamId"), "đội bóng");
-                    teamService.updateClubProfile(
-                        actor, teamId,
-                        req.getParameter("shortName"), req.getParameter("city"),
-                        req.getParameter("homeColor"), req.getParameter("awayColor"),
-                        req.getParameter("coachName"), req.getParameter("managementJson")
-                    );
-                }
-                case "close_registration" -> teamService.closeSeasonRegistration(actor, seasonId);
-                case "reopen_registration" -> teamService.reopenSeasonRegistration(actor, seasonId);
-                default -> throw new IllegalArgumentException("Thao tác không được hỗ trợ: " + action);
-            }
-            resp.sendRedirect(req.getContextPath() + "/manage/teams?season=" + seasonId);
-        } catch (SecurityException e) {
-            TeamsRequestSupport.forwardError(req, resp, HttpServletResponse.SC_FORBIDDEN, e.getMessage());
-        } catch (IllegalArgumentException e) {
-            TeamsRequestSupport.forwardError(req, resp, HttpServletResponse.SC_BAD_REQUEST, e.getMessage());
-        } catch (IllegalStateException e) {
-            TeamsRequestSupport.forwardError(req, resp, HttpServletResponse.SC_CONFLICT, e.getMessage());
-        } catch (SQLException e) {
-            getServletContext().log("Manage teams action failed; SQLState=" + e.getSQLState());
-            TeamsRequestSupport.forwardError(req, resp, HttpServletResponse.SC_SERVICE_UNAVAILABLE,
-                "Không thể cập nhật dữ liệu đội bóng.");
-        }
+            req.setAttribute("title","Quản lý đội bóng");req.setAttribute("pagePath","/manage/teams");req.setAttribute("scoped",false);
+            req.getRequestDispatcher("/WEB-INF/views/teams/manage-teams.jsp").forward(req,res);
+        }catch(SecurityException|IllegalArgumentException|IllegalStateException|SQLException e){fail(req,res,e);}
+    }
+    @Override protected void doPost(HttpServletRequest req,HttpServletResponse res)throws ServletException,IOException{
+        try{
+            String action=req.getParameter("action");if(action==null)throw new IllegalArgumentException("Thiếu thao tác.");
+            long sid=requirePositiveLong(req.getParameter("seasonId"),"mùa giải");
+            write(req,sid,action,action.endsWith("registration")?"seasons":"teams",v->{
+                TeamsActor a=manager(v,sid);
+                return switch(action){
+                    case "register"->service.registerTeam(a,sid,req.getParameter("name"),req.getParameter("shortName"),req.getParameter("city"),req.getParameter("homeColor"),req.getParameter("awayColor"),req.getParameter("coachName"),req.getParameter("managementJson")).getTeamId();
+                    case "review"->{long tid=requirePositiveLong(req.getParameter("teamId"),"đội");team(tid,sid);service.reviewTeam(a,tid,req.getParameter("status"),req.getParameter("reviewNote"));yield tid;}
+                    case "update_profile"->{long tid=requirePositiveLong(req.getParameter("teamId"),"đội");team(tid,sid);service.updateClubProfile(a,tid,req.getParameter("shortName"),req.getParameter("city"),req.getParameter("homeColor"),req.getParameter("awayColor"),req.getParameter("coachName"),req.getParameter("managementJson"));yield tid;}
+                    case "assign_coach"->{if(!a.isOrganizer())throw new SecurityException("Chỉ BTC phân công HLV.");long tid=requirePositiveLong(req.getParameter("teamId"),"đội");team(tid,sid);assignCoach(tid,sid,requirePositiveLong(req.getParameter("coachId"),"HLV"));yield tid;}
+                    case "close_registration"->{service.closeSeasonRegistration(a,sid);yield sid;}
+                    case "reopen_registration"->{service.reopenSeasonRegistration(a,sid);yield sid;}
+                    default->throw new IllegalArgumentException("Thao tác không hợp lệ.");
+                };
+            });
+            redirect(req,res,"/manage/teams?season="+sid+"&saved=1");
+        }catch(SecurityException|IllegalArgumentException|IllegalStateException|SQLException e){fail(req,res,e);}
     }
 }
