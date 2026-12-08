@@ -87,7 +87,7 @@ player_route=route+'/players'
 def playerop(b,t,team,op,expected=303,**data):
     return req(b,player_route,dict(csrf=t,teamId=team,action=op,**data),expected)
 req(other,f'{player_route}?teamId={home}',expected=403)
-assert 'Nộp tham chiếu giấy tờ' not in req(coach,f'{player_route}?teamId={home}')
+assert 'Đăng ký cầu thủ' in req(coach,f'{player_route}?teamId={home}')
 teamop(admin,at,'close_registration',expected=409)
 players={}
 for b,t,tid in ((coach,ct,home),(other,ot,away)):
