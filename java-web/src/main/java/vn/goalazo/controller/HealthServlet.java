@@ -21,8 +21,12 @@ public final class HealthServlet extends HttpServlet {
             ps.setQueryTimeout(5);
             try (ResultSet rs=ps.executeQuery()) {
                 int count=rs.next()?rs.getInt(1):0;
-                resp.setStatus(count==21?200:503);
-                resp.getWriter().printf("{\"status\":\"%s\",\"database\":true,\"tables\":%d,\"expectedTables\":21}",count==21?"ok":"schema_incomplete",count);
+                boolean upgraded;
+                try(PreparedStatement check=c.prepareStatement("SELECT CASE WHEN COL_LENGTH(N'dbo.seasons',N'competition_profile') IS NOT NULL AND COL_LENGTH(N'dbo.seasons',N'venue_text') IS NOT NULL AND COL_LENGTH(N'dbo.seasons',N'is_published') IS NOT NULL AND COL_LENGTH(N'dbo.seasons',N'registration_online') IS NOT NULL AND COL_LENGTH(N'dbo.seasons',N'is_demo') IS NOT NULL THEN 1 ELSE 0 END")){
+                    check.setQueryTimeout(5);try(ResultSet meta=check.executeQuery()){upgraded=meta.next()&&meta.getInt(1)==1;}
+                }
+                resp.setStatus(count==21&&upgraded?200:503);
+                resp.getWriter().printf("{\"status\":\"%s\",\"database\":true,\"tables\":%d,\"expectedTables\":21,\"competitionProfile\":%s}",count!=21?"schema_incomplete":!upgraded?"schema_upgrade_required":"ok",count,upgraded);
             }
         } catch (SQLException e) {
             getServletContext().log("Health check failed; SQLState=" + e.getSQLState());
