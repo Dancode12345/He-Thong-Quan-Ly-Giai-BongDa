@@ -51,6 +51,15 @@ class ScheduleConflictCheckerTest {
     }
 
     @Test
+    void rejectsChangingResultOrEditingLiveMatch() {
+        LocalDateTime time=LocalDateTime.of(2026,12,15,15,0);
+        ScheduleMatchItem upcoming=match(1L,100L,1L,2L,time,"upcoming");
+        ScheduleMatchItem live=match(2L,200L,3L,4L,time,"live");
+        assertThrows(IllegalArgumentException.class,()->checker.validateNoConflicts(upcoming,100L,time,"finished",List.of(upcoming),120));
+        assertThrows(IllegalStateException.class,()->checker.validateNoConflicts(live,200L,time,"upcoming",List.of(live),120));
+    }
+    
+    @Test
     void allowsCancelledMatchAndBlocksFinishedMatchEdit() {
         LocalDateTime base = LocalDateTime.of(2026, 12, 15, 15, 0);
         ScheduleMatchItem cancelled = match(1L, 100L, 1L, 2L, base, "cancelled");

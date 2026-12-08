@@ -30,6 +30,7 @@ public class RoundRobinMatchService {
             throw new IllegalArgumentException("seasonId phải lớn hơn 0");
         }
         try (Connection conn = Database.open()) {
+            if (groupId != null && groupDao.findByIdAndSeason(conn, groupId, seasonId) == null) throw new IllegalArgumentException("Bảng đấu không thuộc mùa giải");
             return matchDao.findApprovedTeams(conn, seasonId, groupId);
         }
     }
@@ -55,6 +56,7 @@ public class RoundRobinMatchService {
                         "Đã tồn tại " + existingCount + " trận đấu cho phạm vi này (stage=" + stage + "). Vui lòng xóa lịch cũ trước khi sinh lại.");
             }
 
+            if (groupId != null && groupDao.findByIdAndSeason(conn, groupId, seasonId) == null) throw new IllegalArgumentException("Bảng đấu không thuộc mùa giải");
             List<GroupDrawTeam> approvedTeams = matchDao.findApprovedTeams(conn, seasonId, groupId);
             List<RoundRobinMatchDraft> drafts = scheduler.generate(seasonId, groupId, approvedTeams, doubleRoundRobin);
 

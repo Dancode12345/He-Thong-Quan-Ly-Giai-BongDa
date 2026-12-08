@@ -23,7 +23,9 @@ public class ManageRoundRobinServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         long seasonId = parsePositiveLongOrDefault(req.getParameter("seasonId"), 1L);
-        Long groupId = parseOptionalPositiveLong(req.getParameter("groupId"));
+        Long groupId;
+        try { groupId = parseOptionalPositiveLong(req.getParameter("groupId")); }
+        catch (IllegalArgumentException ex) { resp.sendError(400, ex.getMessage()); return; }
         boolean doubleRoundRobin = "true".equalsIgnoreCase(req.getParameter("doubleRoundRobin"))
                 || "1".equals(req.getParameter("doubleRoundRobin"));
 
@@ -55,7 +57,7 @@ public class ManageRoundRobinServlet extends HttpServlet {
 
             req.getRequestDispatcher("/WEB-INF/views/fixtures/roundrobin.jsp").forward(req, resp);
         } catch (Exception ex) {
-            req.setAttribute("errorMessage", ex.getMessage());
+            req.setAttribute("errorMessage", ex instanceof java.sql.SQLException ? "Không thể truy cập dữ liệu. Kiểm tra cấu hình SQL Server." : ex.getMessage());
             req.setAttribute("groups", Collections.emptyList());
             req.setAttribute("teams", Collections.emptyList());
             req.setAttribute("previewMatches", Collections.emptyList());
@@ -66,7 +68,9 @@ public class ManageRoundRobinServlet extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         long seasonId = parsePositiveLongOrDefault(req.getParameter("seasonId"), -1L);
-        Long groupId = parseOptionalPositiveLong(req.getParameter("groupId"));
+        Long groupId;
+        try { groupId = parseOptionalPositiveLong(req.getParameter("groupId")); }
+        catch (IllegalArgumentException ex) { resp.sendError(400, ex.getMessage()); return; }
         boolean doubleRoundRobin = "true".equalsIgnoreCase(req.getParameter("doubleRoundRobin"))
                 || "1".equals(req.getParameter("doubleRoundRobin"))
                 || "on".equalsIgnoreCase(req.getParameter("doubleRoundRobin"));
@@ -86,7 +90,7 @@ public class ManageRoundRobinServlet extends HttpServlet {
             }
             redirectWithError(resp, req.getContextPath(), seasonId, groupId, doubleRoundRobin, "Hành động không hỗ trợ");
         } catch (Exception ex) {
-            String msg = ex.getMessage() != null ? ex.getMessage() : "Có lỗi xảy ra khi sinh lịch vòng tròn";
+            String msg = ex instanceof java.sql.SQLException ? "Không lưu được dữ liệu. Kiểm tra ràng buộc hoặc dữ liệu trùng." : ex.getMessage() != null ? ex.getMessage() : "Có lỗi xảy ra khi sinh lịch vòng tròn";
             redirectWithError(resp, req.getContextPath(), seasonId, groupId, doubleRoundRobin, msg);
         }
     }
@@ -108,9 +112,10 @@ public class ManageRoundRobinServlet extends HttpServlet {
         }
         try {
             long val = Long.parseLong(raw.trim());
-            return val > 0 ? val : null;
+            if (val <= 0) throw new IllegalArgumentException("ID bảng đấu không hợp lệ");
+            return val;
         } catch (NumberFormatException ex) {
-            return null;
+            throw new IllegalArgumentException("ID bảng đấu không hợp lệ");
         }
     }
 

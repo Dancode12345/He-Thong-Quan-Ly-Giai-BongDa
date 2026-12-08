@@ -12,7 +12,7 @@ import vn.goalazo.model.fixtures.ScheduleMatchItem;
 
 public class ScheduleMatchService {
 
-    private static final Set<String> ALLOWED_STATUSES = Set.of("upcoming", "live", "finished", "cancelled");
+    private static final Set<String> ALLOWED_STATUSES = Set.of("upcoming", "cancelled");
 
     private final ScheduleMatchDao scheduleDao = new ScheduleMatchDao();
     private final ScheduleConflictChecker conflictChecker = new ScheduleConflictChecker();
@@ -35,6 +35,7 @@ public class ScheduleMatchService {
         try (Connection conn = Database.open()) {
             Long existingId = scheduleDao.findVenueIdByName(conn, normalized);
             if (existingId != null) {
+                if (!scheduleDao.findActiveVenues(conn).containsKey(existingId)) throw new IllegalStateException("Sân đã tồn tại nhưng đang ngừng hoạt động");
                 return existingId;
             }
             return scheduleDao.insertVenue(conn, normalized);
@@ -70,7 +71,7 @@ public class ScheduleMatchService {
                 throw new IllegalArgumentException("Sân thi đấu ID " + venueId + " không tồn tại hoặc đang ngừng hoạt động");
             }
 
-            List<ScheduleMatchItem> allMatches = scheduleDao.findMatchesBySeason(conn, seasonId);
+            List<ScheduleMatchItem> allMatches = scheduleDao.findMatchesForConflict(conn, seasonId, venueId);
             ScheduleMatchItem target = null;
             for (ScheduleMatchItem m : allMatches) {
                 if (m.getMatchId() == matchId) {

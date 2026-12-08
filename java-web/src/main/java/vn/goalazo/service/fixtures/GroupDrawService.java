@@ -57,7 +57,7 @@ public class GroupDrawService {
 
         for (GroupDrawTeam t : teams) {
             Integer chosen = (customPots != null) ? customPots.get(t.getTeamId()) : null;
-            if (chosen != null && chosen >= 1 && chosen <= 4) {
+            if (chosen != null && chosen >= 1 && chosen <= effectivePots) {
                 t.setSeedPot(chosen);
             } else {
                 t.setSeedPot(autoPots.getOrDefault(t.getTeamId(), 1));
@@ -225,7 +225,7 @@ public class GroupDrawService {
         if (hasCustomPot) {
             for (GroupDrawTeam t : teams) {
                 int pot = customPots.getOrDefault(t.getTeamId(), 1);
-                if (pot < 1 || pot > 4) {
+                if (pot < 1 || pot > potCount) {
                     pot = 1;
                 }
                 t.setSeedPot(pot);

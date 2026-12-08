@@ -64,7 +64,7 @@ public class ManageGroupsServlet extends HttpServlet {
             req.setAttribute("error", e.getMessage());
             doGet(req, resp);
         } catch (SQLException e) {
-            req.setAttribute("error", "Lỗi CSDL (kiểm tra trùng mã bảng đấu hoặc seasonId): " + e.getMessage());
+            req.setAttribute("error", "Không lưu được dữ liệu. Kiểm tra mã bảng trùng hoặc ràng buộc dữ liệu.");
             doGet(req, resp);
         }
     }

@@ -56,6 +56,9 @@ public class ScheduleMatchDao {
     }
 
     public List<ScheduleMatchItem> findMatchesBySeason(Connection conn, long seasonId) throws SQLException {
+        return findMatchesForConflict(conn, seasonId, null);
+    }
+    public List<ScheduleMatchItem> findMatchesForConflict(Connection conn, long seasonId, Long venueId) throws SQLException {
         String sql = "SELECT m.match_id, m.season_id, m.group_id, g.code AS group_code, g.name AS group_name, "
                 + "m.venue_id, v.name AS venue_name, "
                 + "m.home_team_id, ht.name AS home_team_name, "
@@ -66,13 +69,14 @@ public class ScheduleMatchDao {
                 + "LEFT JOIN dbo.[venues] v ON v.venue_id = m.venue_id "
                 + "LEFT JOIN dbo.[teams] ht ON ht.team_id = m.home_team_id AND ht.season_id = m.season_id "
                 + "LEFT JOIN dbo.[teams] at ON at.team_id = m.away_team_id AND at.season_id = m.season_id "
-                + "WHERE m.season_id = ? "
+                + (venueId == null ? "WHERE m.season_id = ? " : "WHERE (m.season_id = ? OR m.venue_id = ?) ")
                 + "ORDER BY CASE WHEN m.round_number IS NULL THEN 999999 ELSE m.round_number END ASC, "
                 + "m.match_id ASC";
 
         List<ScheduleMatchItem> list = new ArrayList<>();
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setLong(1, seasonId);
+            if (venueId != null) ps.setLong(2, venueId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     ScheduleMatchItem item = new ScheduleMatchItem();
@@ -121,7 +125,7 @@ public class ScheduleMatchDao {
             String status) throws SQLException {
         String sql = "UPDATE dbo.[matches] "
                 + "SET venue_id = ?, scheduled_at = ?, status = ? "
-                + "WHERE match_id = ? AND season_id = ?";
+                + "WHERE match_id = ? AND season_id = ? AND status = N'upcoming'";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             if (venueId != null) {
                 ps.setLong(1, venueId);

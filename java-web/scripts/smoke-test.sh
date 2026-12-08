@@ -64,3 +64,14 @@ PY
 check_status 403 GET '/manage'
 check_status 405 POST '/teams'
 check_status 404 GET '/WEB-INF/views/list.jsp'
+
+# Auth UI is public; protected routes and writes require a valid session/CSRF.
+check_status 200 GET '/login'
+grep -Fq 'Khu vực quản trị' /tmp/football-check.html
+grep -Fq 'name="csrf"' /tmp/football-check.html
+check_status 403 POST '/login'
+check_status 403 GET '/account/password'
+check_status 403 GET '/manage/system'
+if [ -n "${FOOTBALL_BOOTSTRAP_PASSWORD:-}" ]; then
+  python3 "$(dirname "$0")/auth-smoke.py" "$base"
+fi

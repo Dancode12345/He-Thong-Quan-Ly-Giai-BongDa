@@ -6,44 +6,47 @@
     <meta charset="UTF-8">
     <title>Quản lý bảng đấu - MOD-04-01</title>
     <link rel="stylesheet" href="<c:url value='/assets/app.css'/>">
+    <link rel="stylesheet" href="<c:url value='/assets/portal/fixtures.css'/>" />
 </head>
 <body>
-<main style="max-width: 960px; margin: 24px auto; padding: 0 16px;">
+    <nav class="fixture-nav"><a href="<c:url value='/manage/fixtures'><c:param name='season' value='${seasonId}'/></c:url>">← Quản trị lịch thi đấu</a> <a href="<c:url value='/manage/fixtures/groups'><c:param name='seasonId' value='${seasonId}'/></c:url>">Bảng đấu</a> <a href="<c:url value='/manage/fixtures/draw'><c:param name='seasonId' value='${seasonId}'/></c:url>">Bốc thăm</a> <a href="<c:url value='/manage/fixtures/roundrobin'><c:param name='seasonId' value='${seasonId}'/></c:url>">Vòng tròn</a> <a href="<c:url value='/manage/fixtures/knockout'><c:param name='seasonId' value='${seasonId}'/></c:url>">Loại trực tiếp</a> <a href="<c:url value='/manage/fixtures/schedule'><c:param name='seasonId' value='${seasonId}'/></c:url>">Xếp lịch</a> <a href="<c:url value='/manage/fixtures/officials'><c:param name='seasonId' value='${seasonId}'/></c:url>">Trọng tài</a></nav>
+<main>
     <h1>Quản lý bảng đấu (Mùa giải #<c:out value="${seasonId}"/>)</h1>
 
     <c:if test="${not empty param.msg}">
-        <p style="color: green; font-weight: 600;">
+        <p>
             Thao tác thành công (<c:out value="${param.msg}"/>).
         </p>
     </c:if>
 
     <c:if test="${not empty error}">
-        <p style="color: crimson; font-weight: 600;">
+        <p>
             Lỗi: <c:out value="${error}"/>
         </p>
     </c:if>
 
-    <section style="margin: 20px 0; padding: 16px; border: 1px solid #ddd; border-radius: 8px;">
+    <section>
         <h2>Tạo bảng đấu mới</h2>
         <form method="post" action="<c:url value='/manage/fixtures/groups'/>">
+        <input type="hidden" name="csrf" value="<c:out value='${csrf}'/>" />
             <input type="hidden" name="action" value="create">
             <input type="hidden" name="seasonId" value="<c:out value='${seasonId}'/>">
             <label>Mã bảng (VD: A, B):
                 <input type="text" name="code" maxlength="10" required>
             </label>
-            <label style="margin-left: 12px;">Tên bảng:
+            <label>Tên bảng:
                 <input type="text" name="name" maxlength="80" placeholder="Bảng A">
             </label>
-            <label style="margin-left: 12px;">Thứ tự:
-                <input type="number" name="sortOrder" value="1" min="0" max="65535" style="width: 80px;">
+            <label>Thứ tự:
+                <input type="number" name="sortOrder" value="1" min="0" max="65535">
             </label>
-            <button type="submit" style="margin-left: 12px;">Tạo bảng</button>
+            <button type="submit">Tạo bảng</button>
         </form>
     </section>
 
     <section>
         <h2>Danh sách bảng đấu</h2>
-        <table border="1" cellpadding="8" cellspacing="0" style="width: 100%; border-collapse: collapse;">
+        <table border="1" cellpadding="8" cellspacing="0">
             <thead>
             <tr>
                 <th>ID</th>
@@ -57,24 +60,25 @@
             <tbody>
             <c:forEach var="g" items="${groups}">
                 <tr>
-                    <form method="post" action="<c:url value='/manage/fixtures/groups'/>">
+                    <td><form id="group-${g.groupId}" method="post" action="<c:url value='/manage/fixtures/groups'/>">
+        <input type="hidden" name="csrf" value="<c:out value='${csrf}'/>" />
                         <input type="hidden" name="action" value="update">
                         <input type="hidden" name="seasonId" value="<c:out value='${seasonId}'/>">
                         <input type="hidden" name="groupId" value="<c:out value='${g.groupId}'/>">
-                        <td><c:out value="${g.groupId}"/></td>
-                        <td><input type="text" name="code" value="<c:out value='${g.code}'/>" maxlength="10" required style="width: 70px;"></td>
-                        <td><input type="text" name="name" value="<c:out value='${g.name}'/>" maxlength="80"></td>
-                        <td><input type="number" name="sortOrder" value="<c:out value='${g.sortOrder}'/>" min="0" max="65535" style="width: 70px;"></td>
-                        <td style="text-align: center;">
-                            <input type="checkbox" name="locked" <c:if test="${g.locked}">checked</c:if>>
+                        </form><c:out value="${g.groupId}"/></td>
+                        <td><input form="group-${g.groupId}" type="text" name="code" value="<c:out value='${g.code}'/>" maxlength="10" required></td>
+                        <td><input form="group-${g.groupId}" type="text" name="name" value="<c:out value='${g.name}'/>" maxlength="80"></td>
+                        <td><input form="group-${g.groupId}" type="number" name="sortOrder" value="<c:out value='${g.sortOrder}'/>" min="0" max="65535"></td>
+                        <td>
+                            <input form="group-${g.groupId}" type="checkbox" name="locked" <c:if test="${g.locked}">checked</c:if>>
                         </td>
-                        <td><button type="submit">Lưu</button></td>
-                    </form>
+                        <td><button form="group-${g.groupId}" type="submit">Lưu</button></td>
+                    
                 </tr>
             </c:forEach>
             <c:if test="${empty groups}">
                 <tr>
-                    <td colspan="6" style="text-align: center;">Chưa có bảng đấu nào cho mùa giải này.</td>
+                    <td colspan="6">Chưa có bảng đấu nào cho mùa giải này.</td>
                 </tr>
             </c:if>
             </tbody>

@@ -5,8 +5,10 @@
 <head>
     <meta charset="UTF-8">
     <title>Sinh lịch vòng tròn - MOD-04-03</title>
+    <link rel="stylesheet" href="<c:url value='/assets/portal/fixtures.css'/>" />
 </head>
 <body>
+    <nav class="fixture-nav"><a href="<c:url value='/manage/fixtures'><c:param name='season' value='${seasonId}'/></c:url>">← Quản trị lịch thi đấu</a> <a href="<c:url value='/manage/fixtures/groups'><c:param name='seasonId' value='${seasonId}'/></c:url>">Bảng đấu</a> <a href="<c:url value='/manage/fixtures/draw'><c:param name='seasonId' value='${seasonId}'/></c:url>">Bốc thăm</a> <a href="<c:url value='/manage/fixtures/roundrobin'><c:param name='seasonId' value='${seasonId}'/></c:url>">Vòng tròn</a> <a href="<c:url value='/manage/fixtures/knockout'><c:param name='seasonId' value='${seasonId}'/></c:url>">Loại trực tiếp</a> <a href="<c:url value='/manage/fixtures/schedule'><c:param name='seasonId' value='${seasonId}'/></c:url>">Xếp lịch</a> <a href="<c:url value='/manage/fixtures/officials'><c:param name='seasonId' value='${seasonId}'/></c:url>">Trọng tài</a></nav>
     <h1>Sinh lịch vòng tròn (Mùa giải #<c:out value="${seasonId}" />)</h1>
 
     <p>
@@ -20,13 +22,13 @@
     </p>
 
     <c:if test="${not empty param.msg}">
-        <p style="color: green;">Thao tác thành công: <c:out value="${param.msg}" /></p>
+        <p class="fixture-success">Thao tác thành công: <c:out value="${param.msg}" /></p>
     </c:if>
     <c:if test="${not empty param.error}">
-        <p style="color: red;">Lỗi: <c:out value="${param.error}" /></p>
+        <p class="fixture-error">Lỗi: <c:out value="${param.error}" /></p>
     </c:if>
     <c:if test="${not empty errorMessage}">
-        <p style="color: red;">Lỗi: <c:out value="${errorMessage}" /></p>
+        <p class="fixture-error">Lỗi: <c:out value="${errorMessage}" /></p>
     </c:if>
 
     <form method="get" action="<c:url value='/manage/fixtures/roundrobin'/>">
@@ -95,6 +97,7 @@
         </c:when>
         <c:otherwise>
             <form method="post" action="<c:url value='/manage/fixtures/roundrobin'/>">
+        <input type="hidden" name="csrf" value="<c:out value='${csrf}'/>" />
                 <input type="hidden" name="seasonId" value="<c:out value='${seasonId}' />" />
                 <c:if test="${not empty selectedGroupId}">
                     <input type="hidden" name="groupId" value="<c:out value='${selectedGroupId}' />" />

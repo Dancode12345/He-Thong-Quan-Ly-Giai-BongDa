@@ -62,7 +62,7 @@ Dừng website cũ rồi .\run.cmd. WAR target/football.war vẫn deploy đượ
 - /football/statistics — trạng thái chưa có dữ liệu sự kiện cầu thủ là bình thường.
 - /football/teams?season=-1 — HTTP 400.
 - /football/manage — HTTP 403.
-- POST bất kỳ endpoint nào — HTTP 405; nền tảng cố ý khóa các thao tác ghi cho đến khi tích hợp xác thực và CSRF.
+- POST vào route chưa tích hợp — HTTP 405. Các form đăng nhập, đăng xuất, đổi mật khẩu và quản trị tài khoản được kiểm tra CSRF; các thao tác quản trị yêu cầu quyền phù hợp.
 - /football/WEB-INF/views/list.jsp — không được mở trực tiếp.
 
 Maven kiểm thử chọn mùa giải; health kiểm tra sự hiện diện của 21 bảng, không thay thế kiểm thử toàn bộ ràng buộc/36 module. Cần xác nhận build WAR và smoke test trên Tomcat/SQL Server thực tế trước khi nhóm nghiệm thu nền tảng. Khi DB chưa kết nối, các trang dữ liệu trả HTTP 503 và thông báo rõ ràng.
@@ -81,4 +81,5 @@ Maven kiểm thử chọn mùa giải; health kiểm tra sự hiện diện củ
 - src/test/java: kiểm thử Java.
 
 BaseReadServlet/ReadDao là mẫu tra cứu có PreparedStatement. Mỗi người viết Model/DAO/Service riêng khi triển khai nghiệp vụ thực; các câu truy vấn public chỉ đọc dữ liệu được công bố. Không đưa hồ sơ giấy tờ, password_hash, số điện thoại hoặc nội dung audit vào trang public.
-Xem [phân công chính xác 36 module](docs/TEAM_WORKFLOW.md). Chưa có đăng nhập, CRUD, tính BXH chính thức, kiểm tra lịch trùng, upload, export, migration dữ liệu thật từ SQLite; đây là phần nhóm cần lập trình. Các ràng buộc nghiệp vụ nhiều bảng phải được thực thi trong service/transaction và test, không chỉ trong SQL.
+Xem [phân công chính xác 36 module](docs/TEAM_WORKFLOW.md). Đã bổ sung nền tảng đăng nhập và quản lý tài khoản trên nhánh Duy Đan; xem [hướng dẫn tạo tài khoản](docs/DUYDAN_AUTH.md). Chưa hoàn thiện CRUD giải đấu, tính BXH chính thức, kiểm tra lịch trùng, upload, export, migration dữ liệu thật từ SQLite; đây là phần nhóm cần lập trình. Các ràng buộc nghiệp vụ nhiều bảng phải được thực thi trong service/transaction và test, không chỉ trong SQL.
+

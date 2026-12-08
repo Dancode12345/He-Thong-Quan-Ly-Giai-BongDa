@@ -5,7 +5,7 @@ import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
+import vn.goalazo.security.SessionAuth;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -39,7 +39,7 @@ public class ManageOfficialsServlet extends HttpServlet {
 
         try {
             List<ScheduleMatchItem> matches = scheduleService.listMatchesBySeason(seasonId);
-            Map<Long, String> candidates = officialService.listCandidateOfficials();
+            Map<Long, String> candidates = officialService.listCandidateOfficials(seasonId);
             List<MatchOfficialItem> officials = officialService.listOfficialsBySeason(seasonId);
 
             req.setAttribute("matches", matches);
@@ -47,7 +47,7 @@ public class ManageOfficialsServlet extends HttpServlet {
             req.setAttribute("officials", officials);
             req.getRequestDispatcher("/WEB-INF/views/fixtures/officials.jsp").forward(req, resp);
         } catch (Exception ex) {
-            req.setAttribute("errorMessage", ex.getMessage());
+            req.setAttribute("errorMessage", ex instanceof java.sql.SQLException ? "Không thể truy cập dữ liệu. Kiểm tra cấu hình SQL Server." : ex.getMessage());
             req.setAttribute("matches", Collections.emptyList());
             req.setAttribute("candidates", Collections.emptyMap());
             req.setAttribute("officials", Collections.emptyList());
@@ -65,13 +65,6 @@ public class ManageOfficialsServlet extends HttpServlet {
 
         String action = req.getParameter("action");
         try {
-            if ("add_official_user".equals(action)) {
-                String fullName = req.getParameter("fullName");
-                long userId = officialService.createOrGetOfficialUserByName(seasonId, fullName);
-                redirectWithMsg(resp, req.getContextPath(), seasonId,
-                        "Đã sẵn sàng trọng tài/cán bộ #" + userId + " (" + fullName.trim() + ")");
-                return;
-            }
 
             if ("assign".equals(action)) {
                 long matchId = parsePositiveLongOrDefault(req.getParameter("matchId"), -1L);
@@ -88,14 +81,14 @@ public class ManageOfficialsServlet extends HttpServlet {
             long matchOfficialId = parsePositiveLongOrDefault(req.getParameter("matchOfficialId"), -1L);
             if ("update_status".equals(action)) {
                 String status = req.getParameter("status");
-                officialService.updateOfficialStatus(matchOfficialId, status);
+                officialService.updateOfficialStatus(seasonId, matchOfficialId, status);
                 redirectWithMsg(resp, req.getContextPath(), seasonId,
                         "Đã cập nhật trạng thái phân công #" + matchOfficialId + " -> " + status);
                 return;
             }
 
             if ("remove".equals(action)) {
-                officialService.removeOfficial(matchOfficialId);
+                officialService.removeOfficial(seasonId, matchOfficialId);
                 redirectWithMsg(resp, req.getContextPath(), seasonId,
                         "Đã gỡ phân công #" + matchOfficialId);
                 return;
@@ -103,26 +96,14 @@ public class ManageOfficialsServlet extends HttpServlet {
 
             redirectWithError(resp, req.getContextPath(), seasonId, "Hành động không hỗ trợ");
         } catch (Exception ex) {
-            String msg = ex.getMessage() != null ? ex.getMessage() : "Lỗi khi phân công trọng tài";
+            String msg = ex instanceof java.sql.SQLException ? "Không lưu được dữ liệu. Kiểm tra ràng buộc hoặc dữ liệu trùng." : ex.getMessage() != null ? ex.getMessage() : "Lỗi khi phân công trọng tài";
             redirectWithError(resp, req.getContextPath(), seasonId, msg);
         }
     }
 
     private Long resolveSessionUserId(HttpServletRequest req) {
-        HttpSession session = req.getSession(false);
-        if (session == null) {
-            return null;
-        }
-        for (String key : List.of("userId", "currentUserId", "authUserId")) {
-            Object val = session.getAttribute(key);
-            if (val instanceof Long l && l > 0) {
-                return l;
-            }
-            if (val instanceof Integer i && i > 0) {
-                return i.longValue();
-            }
-        }
-        return null;
+        var viewer = SessionAuth.current(req);
+        return viewer == null ? null : viewer.id();
     }
 
     private long parsePositiveLongOrDefault(String raw, long defaultValue) {

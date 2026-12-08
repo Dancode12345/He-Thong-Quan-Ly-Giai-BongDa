@@ -16,47 +16,9 @@ public class MatchOfficialService {
 
     private final MatchOfficialDao officialDao = new MatchOfficialDao();
 
-    public Map<Long, String> listCandidateOfficials() throws SQLException {
+    public Map<Long, String> listCandidateOfficials(long seasonId) throws SQLException {
         try (Connection conn = Database.open()) {
-            return officialDao.findCandidateOfficials(conn);
-        }
-    }
-
-    public long createOrGetOfficialUserByName(long seasonId, String rawFullName) throws SQLException {
-        if (seasonId <= 0) {
-            throw new IllegalArgumentException("seasonId phải lớn hơn 0");
-        }
-        if (rawFullName == null || rawFullName.isBlank()) {
-            throw new IllegalArgumentException("Tên trọng tài / cán bộ không được để trống");
-        }
-        String normalized = rawFullName.trim().replaceAll("\\s+", " ");
-        if (normalized.length() > 150) {
-            throw new IllegalArgumentException("Tên trọng tài / cán bộ tối đa 150 ký tự");
-        }
-
-        try (Connection conn = Database.open()) {
-            Long existingId = officialDao.findUserIdByFullName(conn, normalized);
-            if (existingId != null) {
-                return existingId;
-            }
-            boolean prevAuto = conn.getAutoCommit();
-            conn.setAutoCommit(false);
-            try {
-                long newId = officialDao.insertQuickOfficialUser(conn, seasonId, normalized);
-                conn.commit();
-                return newId;
-            } catch (Exception ex) {
-                conn.rollback();
-                if (ex instanceof SQLException sqlEx) {
-                    throw sqlEx;
-                }
-                if (ex instanceof RuntimeException rtEx) {
-                    throw rtEx;
-                }
-                throw new SQLException("Lỗi khi tạo trọng tài/cán bộ mới", ex);
-            } finally {
-                conn.setAutoCommit(prevAuto);
-            }
+            return officialDao.findCandidateOfficials(conn, seasonId);
         }
     }
 
@@ -83,7 +45,8 @@ public class MatchOfficialService {
             if (!officialDao.matchExistsInSeason(conn, seasonId, matchId)) {
                 throw new IllegalArgumentException("Trận đấu #" + matchId + " không thuộc mùa giải #" + seasonId);
             }
-            if (officialDao.existsDuplicateRole(conn, matchId, userId, normalizedRole)) {
+            if (!officialDao.findCandidateOfficials(conn, seasonId).containsKey(userId)) throw new IllegalArgumentException("Tài khoản chưa có quyền trọng tài trong mùa giải này");
+            if (officialDao.existsActiveConflict(conn, matchId, userId, normalizedRole)) {
                 throw new IllegalStateException(
                         "Người dùng #" + userId + " đã được phân công vai trò " + normalizedRole + " cho trận #" + matchId);
             }
@@ -91,7 +54,7 @@ public class MatchOfficialService {
         }
     }
 
-    public void updateOfficialStatus(long matchOfficialId, String status) throws SQLException {
+    public void updateOfficialStatus(long seasonId, long matchOfficialId, String status) throws SQLException {
         if (matchOfficialId <= 0) {
             throw new IllegalArgumentException("matchOfficialId không hợp lệ");
         }
@@ -100,19 +63,19 @@ public class MatchOfficialService {
             throw new IllegalArgumentException("Trạng thái phân công không hợp lệ: " + status);
         }
         try (Connection conn = Database.open()) {
-            boolean updated = officialDao.updateStatus(conn, matchOfficialId, normalizedStatus);
+            boolean updated = officialDao.updateStatus(conn, seasonId, matchOfficialId, normalizedStatus);
             if (!updated) {
                 throw new IllegalArgumentException("Không tìm thấy bản ghi phân công #" + matchOfficialId);
             }
         }
     }
 
-    public void removeOfficial(long matchOfficialId) throws SQLException {
+    public void removeOfficial(long seasonId, long matchOfficialId) throws SQLException {
         if (matchOfficialId <= 0) {
             throw new IllegalArgumentException("matchOfficialId không hợp lệ");
         }
         try (Connection conn = Database.open()) {
-            boolean deleted = officialDao.deleteOfficial(conn, matchOfficialId);
+            boolean deleted = officialDao.updateStatus(conn, seasonId, matchOfficialId, "cancelled");
             if (!deleted) {
                 throw new IllegalArgumentException("Không tìm thấy bản ghi phân công #" + matchOfficialId);
             }

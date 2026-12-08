@@ -5,8 +5,10 @@
 <head>
     <meta charset="UTF-8">
     <title>Phân công trọng tài &amp; cán bộ - MOD-04-06</title>
+    <link rel="stylesheet" href="<c:url value='/assets/portal/fixtures.css'/>" />
 </head>
 <body>
+    <nav class="fixture-nav"><a href="<c:url value='/manage/fixtures'><c:param name='season' value='${seasonId}'/></c:url>">← Quản trị lịch thi đấu</a> <a href="<c:url value='/manage/fixtures/groups'><c:param name='seasonId' value='${seasonId}'/></c:url>">Bảng đấu</a> <a href="<c:url value='/manage/fixtures/draw'><c:param name='seasonId' value='${seasonId}'/></c:url>">Bốc thăm</a> <a href="<c:url value='/manage/fixtures/roundrobin'><c:param name='seasonId' value='${seasonId}'/></c:url>">Vòng tròn</a> <a href="<c:url value='/manage/fixtures/knockout'><c:param name='seasonId' value='${seasonId}'/></c:url>">Loại trực tiếp</a> <a href="<c:url value='/manage/fixtures/schedule'><c:param name='seasonId' value='${seasonId}'/></c:url>">Xếp lịch</a> <a href="<c:url value='/manage/fixtures/officials'><c:param name='seasonId' value='${seasonId}'/></c:url>">Trọng tài</a></nav>
     <h1>Phân công trọng tài &amp; cán bộ trận đấu (Mùa giải #<c:out value="${seasonId}" />)</h1>
 
     <p>
@@ -32,26 +34,20 @@
     </p>
 
     <c:if test="${not empty param.msg}">
-        <p style="color: green;">Thao tác thành công: <c:out value="${param.msg}" /></p>
+        <p class="fixture-success">Thao tác thành công: <c:out value="${param.msg}" /></p>
     </c:if>
     <c:if test="${not empty param.error}">
-        <p style="color: red;">Lỗi: <c:out value="${param.error}" /></p>
+        <p class="fixture-error">Lỗi: <c:out value="${param.error}" /></p>
     </c:if>
     <c:if test="${not empty errorMessage}">
-        <p style="color: red;">Lỗi: <c:out value="${errorMessage}" /></p>
+        <p class="fixture-error">Lỗi: <c:out value="${errorMessage}" /></p>
     </c:if>
 
-    <form method="post" action="<c:url value='/manage/fixtures/officials'/>">
-        <input type="hidden" name="seasonId" value="<c:out value='${seasonId}' />" />
-        <p>
-            <label for="fullName">Nhập tên trọng tài / cán bộ mới:</label>
-            <input id="fullName" type="text" name="fullName" placeholder="VD: Nguyễn Văn Trọng Tài" required />
-            <button type="submit" name="action" value="add_official_user">Thêm trọng tài</button>
-        </p>
-    </form>
+    <p>Chỉ phân công tài khoản đã được cấp quyền trọng tài cho giải. <a href="<c:url value='/manage/staff'><c:param name='season' value='${seasonId}'/></c:url>">Quản lý nhân sự</a></p>
 
     <h2>Phân công mới</h2>
     <form method="post" action="<c:url value='/manage/fixtures/officials'/>">
+        <input type="hidden" name="csrf" value="<c:out value='${csrf}'/>" />
         <input type="hidden" name="seasonId" value="<c:out value='${seasonId}' />" />
         <p>
             <label for="matchId">Trận đấu:</label>
@@ -106,26 +102,27 @@
                 <tbody>
                     <c:forEach var="o" items="${officials}">
                         <tr>
-                            <form method="post" action="<c:url value='/manage/fixtures/officials'/>">
+                            <td><form id="official-${o.matchOfficialId}" method="post" action="<c:url value='/manage/fixtures/officials'/>">
+        <input type="hidden" name="csrf" value="<c:out value='${csrf}'/>" />
                                 <input type="hidden" name="seasonId" value="<c:out value='${seasonId}' />" />
                                 <input type="hidden" name="matchOfficialId" value="<c:out value='${o.matchOfficialId}' />" />
 
-                                <td>#<c:out value="${o.matchOfficialId}" /></td>
+                                </form>#<c:out value="${o.matchOfficialId}" /></td>
                                 <td>Trận #<c:out value="${o.matchId}" /></td>
                                 <td><c:out value="${o.officialName}" /> (#<c:out value="${o.userId}" />)</td>
                                 <td><c:out value="${o.officialRole}" /></td>
                                 <td>
-                                    <select name="status">
+                                    <select form="official-${o.matchOfficialId}" name="status">
                                         <option value="assigned" <c:if test="${o.status eq 'assigned'}">selected</c:if>>assigned</option>
                                         <option value="confirmed" <c:if test="${o.status eq 'confirmed'}">selected</c:if>>confirmed</option>
                                         <option value="cancelled" <c:if test="${o.status eq 'cancelled'}">selected</c:if>>cancelled</option>
                                     </select>
                                 </td>
                                 <td>
-                                    <button type="submit" name="action" value="update_status">Cập nhật</button>
-                                    <button type="submit" name="action" value="remove">Gỡ</button>
+                                    <button form="official-${o.matchOfficialId}" type="submit" name="action" value="update_status">Cập nhật</button>
+                                    <button form="official-${o.matchOfficialId}" type="submit" name="action" value="remove">Gỡ</button>
                                 </td>
-                            </form>
+                            
                         </tr>
                     </c:forEach>
                 </tbody>

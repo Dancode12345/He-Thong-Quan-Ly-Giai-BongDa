@@ -19,8 +19,11 @@ public class ScheduleConflictChecker {
         if (targetMatch == null) {
             throw new IllegalArgumentException("Không tìm thấy trận đấu cần cập nhật");
         }
-        if ("finished".equalsIgnoreCase(targetMatch.getStatus())) {
-            throw new IllegalStateException("Trận đấu đã kết thúc (finished), không thể thay đổi lịch");
+        if (!"upcoming".equalsIgnoreCase(targetMatch.getStatus())) {
+            throw new IllegalStateException("Chỉ thay đổi lịch trận chưa thi đấu");
+        }
+        if (!"upcoming".equalsIgnoreCase(candidateStatus) && !"cancelled".equalsIgnoreCase(candidateStatus)) {
+            throw new IllegalArgumentException("Trạng thái kết quả do module kết quả quản lý");
         }
         if ("cancelled".equalsIgnoreCase(candidateStatus)) {
             return;

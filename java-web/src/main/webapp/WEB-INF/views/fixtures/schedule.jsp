@@ -5,8 +5,10 @@
 <head>
     <meta charset="UTF-8">
     <title>Xếp sân, giờ &amp; điều phối lịch - MOD-04-05</title>
+    <link rel="stylesheet" href="<c:url value='/assets/portal/fixtures.css'/>" />
 </head>
 <body>
+    <nav class="fixture-nav"><a href="<c:url value='/manage/fixtures'><c:param name='season' value='${seasonId}'/></c:url>">← Quản trị lịch thi đấu</a> <a href="<c:url value='/manage/fixtures/groups'><c:param name='seasonId' value='${seasonId}'/></c:url>">Bảng đấu</a> <a href="<c:url value='/manage/fixtures/draw'><c:param name='seasonId' value='${seasonId}'/></c:url>">Bốc thăm</a> <a href="<c:url value='/manage/fixtures/roundrobin'><c:param name='seasonId' value='${seasonId}'/></c:url>">Vòng tròn</a> <a href="<c:url value='/manage/fixtures/knockout'><c:param name='seasonId' value='${seasonId}'/></c:url>">Loại trực tiếp</a> <a href="<c:url value='/manage/fixtures/schedule'><c:param name='seasonId' value='${seasonId}'/></c:url>">Xếp lịch</a> <a href="<c:url value='/manage/fixtures/officials'><c:param name='seasonId' value='${seasonId}'/></c:url>">Trọng tài</a></nav>
     <h1>Xếp sân, giờ thi đấu &amp; điều phối lịch (Mùa giải #<c:out value="${seasonId}" />)</h1>
 
     <p>
@@ -28,16 +30,17 @@
     </p>
 
     <c:if test="${not empty param.msg}">
-        <p style="color: green;">Thao tác thành công: <c:out value="${param.msg}" /></p>
+        <p class="fixture-success">Thao tác thành công: <c:out value="${param.msg}" /></p>
     </c:if>
     <c:if test="${not empty param.error}">
-        <p style="color: red;">Lỗi: <c:out value="${param.error}" /></p>
+        <p class="fixture-error">Lỗi: <c:out value="${param.error}" /></p>
     </c:if>
     <c:if test="${not empty errorMessage}">
-        <p style="color: red;">Lỗi: <c:out value="${errorMessage}" /></p>
+        <p class="fixture-error">Lỗi: <c:out value="${errorMessage}" /></p>
     </c:if>
 
     <form method="post" action="<c:url value='/manage/fixtures/schedule'/>">
+        <input type="hidden" name="csrf" value="<c:out value='${csrf}'/>" />
         <input type="hidden" name="seasonId" value="<c:out value='${seasonId}' />" />
         <p>
             <label for="venueName">Nhập tên sân mới:</label>
@@ -66,11 +69,12 @@
                 <tbody>
                     <c:forEach var="m" items="${matches}">
                         <tr>
-                            <form method="post" action="<c:url value='/manage/fixtures/schedule'/>">
+                            <td><form id="match-${m.matchId}" method="post" action="<c:url value='/manage/fixtures/schedule'/>">
+        <input type="hidden" name="csrf" value="<c:out value='${csrf}'/>" />
                                 <input type="hidden" name="seasonId" value="<c:out value='${seasonId}' />" />
                                 <input type="hidden" name="matchId" value="<c:out value='${m.matchId}' />" />
 
-                                <td>#<c:out value="${m.matchId}" /></td>
+                                </form>#<c:out value="${m.matchId}" /></td>
                                 <td>
                                     Vòng <c:out value="${m.roundNumber}" /> (<c:out value="${m.stage}" />)
                                     <c:if test="${not empty m.groupCode}">
@@ -83,7 +87,7 @@
                                     <c:out value="${not empty m.awayTeamName ? m.awayTeamName : 'Chờ đội'}" />
                                 </td>
                                 <td>
-                                    <select name="venueId">
+                                    <select form="match-${m.matchId}" name="venueId">
                                         <option value="">-- Chưa chọn sân --</option>
                                         <c:forEach var="v" items="${venues}">
                                             <option value="${v.key}" <c:if test="${m.venueId eq v.key}">selected</c:if>>
@@ -93,22 +97,22 @@
                                     </select>
                                 </td>
                                 <td>
-                                    <input type="datetime-local" name="scheduledAt" value="<c:out value='${m.scheduledAtInputValue}' />" />
+                                    <input form="match-${m.matchId}" type="datetime-local" name="scheduledAt" value="<c:out value='${m.scheduledAtInputValue}' />" />
                                 </td>
                                 <td>
-                                    <select name="status">
+                                    <select form="match-${m.matchId}" name="status">
                                         <option value="upcoming" <c:if test="${m.status eq 'upcoming'}">selected</c:if>>upcoming</option>
-                                        <option value="live" <c:if test="${m.status eq 'live'}">selected</c:if>>live</option>
-                                        <option value="finished" <c:if test="${m.status eq 'finished'}">selected</c:if>>finished</option>
+                                        <option value="live" disabled <c:if test="${m.status eq 'live'}">selected</c:if>>live</option>
+                                        <option value="finished" disabled <c:if test="${m.status eq 'finished'}">selected</c:if>>finished</option>
                                         <option value="cancelled" <c:if test="${m.status eq 'cancelled'}">selected</c:if>>cancelled</option>
                                     </select>
                                 </td>
                                 <td>
-                                    <button type="submit" name="action" value="save_schedule">Lưu lịch</button>
-                                    <button type="submit" name="action" value="postpone">Hoãn (gỡ giờ/sân)</button>
-                                    <button type="submit" name="action" value="cancel">Hủy trận</button>
+                                    <button form="match-${m.matchId}" type="submit" <c:if test="${m.status ne 'upcoming'}">disabled</c:if> name="action" value="save_schedule">Lưu lịch</button>
+                                    <button form="match-${m.matchId}" type="submit" <c:if test="${m.status ne 'upcoming'}">disabled</c:if> name="action" value="postpone">Hoãn (gỡ giờ/sân)</button>
+                                    <button form="match-${m.matchId}" type="submit" <c:if test="${m.status ne 'upcoming'}">disabled</c:if> name="action" value="cancel">Hủy trận</button>
                                 </td>
-                            </form>
+                            
                         </tr>
                     </c:forEach>
                 </tbody>

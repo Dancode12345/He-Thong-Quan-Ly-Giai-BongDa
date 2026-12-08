@@ -46,7 +46,7 @@ public class ManageGroupDrawServlet extends HttpServlet {
             req.getRequestDispatcher("/WEB-INF/views/fixtures/draw.jsp").forward(req, resp);
         } catch (Exception ex) {
             req.setAttribute("seasonId", seasonId);
-            req.setAttribute("errorMessage", ex.getMessage());
+            req.setAttribute("errorMessage", ex instanceof java.sql.SQLException ? "Không thể truy cập dữ liệu. Kiểm tra cấu hình SQL Server." : ex.getMessage());
             req.getRequestDispatcher("/WEB-INF/views/fixtures/draw.jsp").forward(req, resp);
         }
     }
@@ -94,7 +94,7 @@ public class ManageGroupDrawServlet extends HttpServlet {
             }
             redirectWithError(resp, req.getContextPath(), seasonId, potCount, "Hành động không hỗ trợ");
         } catch (Exception ex) {
-            String msg = ex.getMessage() != null ? ex.getMessage() : "Có lỗi xảy ra khi xử lý phân bảng";
+            String msg = ex instanceof java.sql.SQLException ? "Không lưu được dữ liệu. Kiểm tra ràng buộc hoặc dữ liệu trùng." : ex.getMessage() != null ? ex.getMessage() : "Có lỗi xảy ra khi xử lý phân bảng";
             redirectWithError(resp, req.getContextPath(), seasonId, potCount, msg);
         }
     }

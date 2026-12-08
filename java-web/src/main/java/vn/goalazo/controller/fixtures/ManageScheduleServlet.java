@@ -41,7 +41,7 @@ public class ManageScheduleServlet extends HttpServlet {
             req.setAttribute("matches", matches);
             req.getRequestDispatcher("/WEB-INF/views/fixtures/schedule.jsp").forward(req, resp);
         } catch (Exception ex) {
-            req.setAttribute("errorMessage", ex.getMessage());
+            req.setAttribute("errorMessage", ex instanceof java.sql.SQLException ? "Không thể truy cập dữ liệu. Kiểm tra cấu hình SQL Server." : ex.getMessage());
             req.setAttribute("venues", Collections.emptyMap());
             req.setAttribute("matches", Collections.emptyList());
             req.getRequestDispatcher("/WEB-INF/views/fixtures/schedule.jsp").forward(req, resp);
@@ -96,7 +96,7 @@ public class ManageScheduleServlet extends HttpServlet {
             }
             redirectWithError(resp, req.getContextPath(), seasonId, "Hành động không hỗ trợ");
         } catch (Exception ex) {
-            String msg = ex.getMessage() != null ? ex.getMessage() : "Lỗi khi cập nhật lịch thi đấu";
+            String msg = ex instanceof java.sql.SQLException ? "Không lưu được dữ liệu. Kiểm tra ràng buộc hoặc dữ liệu trùng." : ex.getMessage() != null ? ex.getMessage() : "Lỗi khi cập nhật lịch thi đấu";
             redirectWithError(resp, req.getContextPath(), seasonId, msg);
         }
     }
@@ -118,7 +118,8 @@ public class ManageScheduleServlet extends HttpServlet {
         }
         try {
             long val = Long.parseLong(raw.trim());
-            return val > 0 ? val : null;
+            if (val <= 0) throw new IllegalArgumentException("ID sân thi đấu không hợp lệ");
+            return val;
         } catch (NumberFormatException ex) {
             throw new IllegalArgumentException("ID sân thi đấu không hợp lệ");
         }

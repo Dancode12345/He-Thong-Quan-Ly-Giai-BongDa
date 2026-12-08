@@ -32,6 +32,7 @@ public class GroupService {
         try (Connection conn = Database.open()) {
             List<GroupItem> existingGroups = groupDao.findBySeasonId(conn, seasonId);
             ensureUniqueNameInSeason(existingGroups, normalizedName, null);
+            ensureUniqueCode(existingGroups, normalizedCode, null);
 
             GroupItem item = new GroupItem();
             item.setSeasonId(seasonId);
@@ -68,6 +69,7 @@ public class GroupService {
 
             List<GroupItem> existingGroups = groupDao.findBySeasonId(conn, seasonId);
             ensureUniqueNameInSeason(existingGroups, normalizedName, groupId);
+            ensureUniqueCode(existingGroups, normalizedCode, groupId);
 
             existing.setCode(normalizedCode);
             existing.setName(normalizedName);
@@ -75,6 +77,10 @@ public class GroupService {
             existing.setLocked(locked);
             return groupDao.updateInfo(conn, existing);
         }
+    }
+
+    private void ensureUniqueCode(List<GroupItem> groups,String code,Long exclude) {
+        for(GroupItem g:groups) if((exclude==null||!exclude.equals(g.getGroupId()))&&code.equalsIgnoreCase(g.getCode())) throw new IllegalArgumentException("Mã bảng đã tồn tại: "+code);
     }
 
     private void ensureUniqueNameInSeason(List<GroupItem> groups, String targetName, Long excludeGroupId) {

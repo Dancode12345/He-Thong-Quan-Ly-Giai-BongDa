@@ -27,6 +27,7 @@ public final class HomeServlet extends HttpServlet {
             if (selected!=null) {
                 for (SeasonOption s:seasons) if(s.getId()==selected) req.setAttribute("seasonLabel",s.getLabel());
                 HomeDao dao=new HomeDao();
+                req.setAttribute("registrationAvailable",new vn.goalazo.dao.competitions.RegistrationDao().isOpen(selected));
                 var info=dao.seasonInfo(selected);
                 if(!info.isEmpty()) req.setAttribute("seasonInfo",info.get(0));
                 var summary=dao.summary(selected);
