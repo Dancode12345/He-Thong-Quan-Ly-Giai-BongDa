@@ -41,10 +41,11 @@ public final class TeamService {
         if (!actor.hasSeasonScope(season.getSeasonId(), season.getCompetitionId())) {
             throw new SecurityException("Tài khoản không thuộc phạm vi mùa giải này.");
         }
-        if (season.isRegistrationClosed() || CLOSED_SEASON_STATUSES.contains(season.getStatus())) {
+        if (season.isRegistrationClosed() || !season.isRosterEditable()) {
             throw new IllegalStateException("Mùa giải đã đóng đăng ký đội bóng.");
         }
 
+        if(teamRepo.findBySeason(seasonId,null).size()>=128)throw new IllegalStateException("Danh sách đội đã đầy (128 đội).");
         String cleanName = requireText(name, "Tên đội bóng", 150);
         String cleanShort = optionalText(shortName, "Mã/tên viết tắt", 40);
         String cleanCity = optionalText(city, "Địa phương", 120);
@@ -75,11 +76,12 @@ public final class TeamService {
         Team team = requireTeam(teamId);
         SeasonRegistrationInfo season = requireSeason(team.getSeasonId());
         TeamsAuthorization.requireOrganizerInSeason(actor, season);
+        requireRosterEditable(actor,season);
 
         if (newStatus == null || !ALLOWED_TEAM_STATUSES.contains(newStatus)) {
             throw new IllegalArgumentException("Trạng thái duyệt không hợp lệ (chỉ chấp nhận pending, approved, rejected).");
         }
-        String cleanNote = reviewNote == null ? null : reviewNote.trim();
+        String cleanNote = optionalText(reviewNote,"Ghi chú duyệt",2000);
         if (cleanNote != null && cleanNote.isEmpty()) {
             cleanNote = null;
         }
@@ -100,9 +102,7 @@ public final class TeamService {
         SeasonRegistrationInfo season = requireSeason(team.getSeasonId());
         TeamsAuthorization.requireTeamManager(actor, team, season);
 
-        if (season.isRegistrationClosed() && !actor.isOrganizer()) {
-            throw new IllegalStateException("Mùa giải đã chốt đăng ký, HLV không thể chỉnh sửa hồ sơ CLB.");
-        }
+        requireRosterEditable(actor,season);
 
         String cleanShort = optionalText(shortName, "Mã/tên viết tắt", 40);
         String cleanCity = optionalText(city, "Địa phương", 120);
@@ -130,9 +130,8 @@ public final class TeamService {
         SeasonRegistrationInfo season = requireSeason(seasonId);
         TeamsAuthorization.requireOrganizerInSeason(actor, season);
 
-        if (season.isRegistrationClosed()) {
-            throw new IllegalStateException("Mùa giải đã được chốt đăng ký trước đó.");
-        }
+        requireRosterEditable(actor,season);
+        if (!teamRepo.findBySeason(seasonId,Team.STATUS_PENDING).isEmpty())throw new IllegalStateException("Còn đội chờ duyệt hoặc bổ sung hồ sơ.");
         List<Team> approvedTeams = teamRepo.findBySeason(seasonId, Team.STATUS_APPROVED);
         if (approvedTeams.size() < 2) {
             throw new IllegalStateException("Cần ít nhất 2 đội bóng đã duyệt trước khi chốt danh sách đăng ký.");
@@ -159,9 +158,7 @@ public final class TeamService {
     public void reopenSeasonRegistration(TeamsActor actor, long seasonId) throws SQLException {
         SeasonRegistrationInfo season = requireSeason(seasonId);
         TeamsAuthorization.requireOrganizerInSeason(actor, season);
-        if (!"draft".equals(season.getStatus())) {
-            throw new IllegalStateException("Chỉ có thể mở lại đăng ký khi mùa giải đang ở trạng thái nháp (draft).");
-        }
+        if (!season.isRosterEditable())throw new IllegalStateException("Không thể mở lại đăng ký sau khi lập lịch hoặc giải bắt đầu.");
         teamRepo.setSeasonRegistrationClosed(seasonId, false);
     }
 
@@ -173,8 +170,10 @@ public final class TeamService {
     /** Management read: all teams in a season (for BTC review). */
     public List<Team> getSeasonTeamsForManage(TeamsActor actor, long seasonId) throws SQLException {
         SeasonRegistrationInfo season = requireSeason(seasonId);
-        TeamsAuthorization.requireOrganizerInSeason(actor, season);
-        return teamRepo.findBySeason(seasonId, null);
+        TeamsAuthorization.requireAuthenticated(actor);
+        if (!actor.hasSeasonScope(seasonId,season.getCompetitionId())||(!actor.isOrganizer()&&!actor.isCoach()))throw new SecurityException("Không có quyền quản lý đội bóng trong mùa này.");
+        List<Team> all=teamRepo.findBySeason(seasonId,null);
+        return actor.isOrganizer()?all:all.stream().filter(team->team.getCoachUserId()!=null&&team.getCoachUserId()==actor.getUserId()).toList();
     }
 
     /** Public read: approved team detail only; hides pending/rejected teams and review notes. */
@@ -201,6 +200,11 @@ public final class TeamService {
         }
         return teamRepo.findById(teamId)
             .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đội bóng."));
+    }
+
+    static void requireRosterEditable(TeamsActor actor,SeasonRegistrationInfo season){
+        if(!season.isRosterEditable()||(!actor.isOrganizer()&&season.isRegistrationClosed()))
+            throw new IllegalStateException("Hồ sơ đã khóa theo vòng đời giải đấu.");
     }
 
     static String requireText(String raw, String fieldLabel, int maxLen) {
@@ -236,6 +240,7 @@ public final class TeamService {
             return null;
         }
         String trimmed = raw.trim();
+        if(trimmed.length()>4000)throw new IllegalArgumentException("Thông tin ban huấn luyện tối đa 4000 ký tự.");
         boolean objectLike = trimmed.startsWith("{") && trimmed.endsWith("}");
         boolean arrayLike = trimmed.startsWith("[") && trimmed.endsWith("]");
         if (!objectLike && !arrayLike) {

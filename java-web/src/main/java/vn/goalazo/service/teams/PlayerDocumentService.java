@@ -50,6 +50,7 @@ public final class PlayerDocumentService {
         SeasonRegistrationInfo season = teamRepo.findSeasonInfo(team.getSeasonId())
             .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy mùa giải."));
         TeamsAuthorization.requireTeamManager(actor, team, season);
+        TeamService.requireRosterEditable(actor,season);
 
         String cleanType = validateDocType(docType);
         String cleanKey = validatePrivateFileKey(privateFileKey);
@@ -59,6 +60,8 @@ public final class PlayerDocumentService {
         );
         long id = docRepo.insert(doc);
         doc.setDocumentId(id);
+        // A pending replacement invalidates eligibility in the same use case.
+        playerRepo.updateEligible(playerId,false);
         return doc;
     }
 
@@ -76,6 +79,7 @@ public final class PlayerDocumentService {
         SeasonRegistrationInfo season = teamRepo.findSeasonInfo(team.getSeasonId())
             .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy mùa giải."));
         TeamsAuthorization.requireOrganizerInSeason(actor, season);
+        TeamService.requireRosterEditable(actor,season);
 
         if (verifyStatus == null || !VALID_VERIFY_STATUSES.contains(verifyStatus)) {
             throw new IllegalArgumentException("Trạng thái thẩm định không hợp lệ (pending, approved, rejected).");
@@ -133,7 +137,7 @@ public final class PlayerDocumentService {
         }
         String trimmed = key.trim();
         String lower = trimmed.toLowerCase();
-        if (trimmed.contains("..") || trimmed.startsWith("/") || trimmed.contains("\\")
+        if (!lower.startsWith("private/") || trimmed.endsWith("/") || trimmed.contains("//") || trimmed.contains(":") || trimmed.contains("..") || trimmed.startsWith("/") || trimmed.contains("\\")
                 || lower.startsWith("http://") || lower.startsWith("https://")
                 || lower.startsWith("public/") || lower.contains("/public/")
                 || lower.startsWith("assets/") || !SAFE_PRIVATE_KEY.matcher(trimmed).matches()) {

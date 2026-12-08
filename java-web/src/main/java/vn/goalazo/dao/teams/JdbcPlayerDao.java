@@ -1,6 +1,5 @@
 package vn.goalazo.dao.teams;
 
-import vn.goalazo.config.Database;
 import vn.goalazo.model.teams.Player;
 
 import java.sql.*;
@@ -19,7 +18,7 @@ public final class JdbcPlayerDao implements PlayerRepository {
     @Override
     public Optional<Player> findById(long playerId) throws SQLException {
         String sql = BASE_SELECT + " WHERE player_id = ?";
-        try (Connection conn = Database.open(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (TeamsJdbc.Lease lease = TeamsJdbc.open(); PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setQueryTimeout(10);
             ps.setLong(1, playerId);
             try (ResultSet rs = ps.executeQuery()) {
@@ -34,7 +33,7 @@ public final class JdbcPlayerDao implements PlayerRepository {
             ? " WHERE team_id = ? AND eligible = 1 ORDER BY CASE WHEN jersey_number IS NULL THEN 1 ELSE 0 END, jersey_number, full_name"
             : " WHERE team_id = ? ORDER BY CASE WHEN jersey_number IS NULL THEN 1 ELSE 0 END, jersey_number, full_name");
         List<Player> players = new ArrayList<>();
-        try (Connection conn = Database.open(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (TeamsJdbc.Lease lease = TeamsJdbc.open(); PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setQueryTimeout(10);
             ps.setMaxRows(500);
             ps.setLong(1, teamId);
@@ -50,7 +49,7 @@ public final class JdbcPlayerDao implements PlayerRepository {
     @Override
     public int countEligibleWithJersey(long teamId) throws SQLException {
         String sql = "SELECT COUNT(*) FROM dbo.[players] WHERE team_id = ? AND eligible = 1 AND jersey_number IS NOT NULL";
-        try (Connection conn = Database.open(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (TeamsJdbc.Lease lease = TeamsJdbc.open(); PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setQueryTimeout(10);
             ps.setLong(1, teamId);
             try (ResultSet rs = ps.executeQuery()) {
@@ -64,7 +63,7 @@ public final class JdbcPlayerDao implements PlayerRepository {
         String sql = excludePlayerId == null
             ? "SELECT 1 FROM dbo.[players] WHERE team_id = ? AND jersey_number = ?"
             : "SELECT 1 FROM dbo.[players] WHERE team_id = ? AND jersey_number = ? AND player_id <> ?";
-        try (Connection conn = Database.open(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (TeamsJdbc.Lease lease = TeamsJdbc.open(); PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setQueryTimeout(10);
             ps.setLong(1, teamId);
             ps.setInt(2, jerseyNumber);
@@ -84,8 +83,8 @@ public final class JdbcPlayerDao implements PlayerRepository {
                 (team_id, full_name, birth_date, position, jersey_number, eligible, photo_url)
             VALUES (?, ?, ?, ?, ?, ?, ?)
             """;
-        try (Connection conn = Database.open();
-             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+        try (TeamsJdbc.Lease lease = TeamsJdbc.open();
+             PreparedStatement ps = lease.connection().prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setQueryTimeout(10);
             ps.setLong(1, player.getTeamId());
             ps.setString(2, player.getFullName());
@@ -111,7 +110,7 @@ public final class JdbcPlayerDao implements PlayerRepository {
             SET full_name = ?, birth_date = ?, position = ?, jersey_number = ?, photo_url = ?
             WHERE player_id = ?
             """;
-        try (Connection conn = Database.open(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (TeamsJdbc.Lease lease = TeamsJdbc.open(); PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setQueryTimeout(10);
             ps.setString(1, player.getFullName());
             setNullableDate(ps, 2, player.getBirthDate());
@@ -126,7 +125,7 @@ public final class JdbcPlayerDao implements PlayerRepository {
     @Override
     public void updateJerseyNumber(long playerId, Integer jerseyNumber) throws SQLException {
         String sql = "UPDATE dbo.[players] SET jersey_number = ? WHERE player_id = ?";
-        try (Connection conn = Database.open(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (TeamsJdbc.Lease lease = TeamsJdbc.open(); PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setQueryTimeout(10);
             setNullableInt(ps, 1, jerseyNumber);
             ps.setLong(2, playerId);
@@ -138,32 +137,32 @@ public final class JdbcPlayerDao implements PlayerRepository {
     public void swapJerseyNumbers(long teamId, long playerAId, Integer jerseyA, long playerBId, Integer jerseyB) throws SQLException {
         String clearSql = "UPDATE dbo.[players] SET jersey_number = NULL WHERE player_id = ? AND team_id = ?";
         String setSql = "UPDATE dbo.[players] SET jersey_number = ? WHERE player_id = ? AND team_id = ?";
-        try (Connection conn = Database.open()) {
-            conn.setAutoCommit(false);
+        try (TeamsJdbc.Lease lease = TeamsJdbc.open()) {
+            if (lease.owned()) lease.connection().setAutoCommit(false);
             try {
-                try (PreparedStatement clear = conn.prepareStatement(clearSql)) {
+                try (PreparedStatement clear = lease.connection().prepareStatement(clearSql)) {
                     clear.setQueryTimeout(10);
                     clear.setLong(1, playerAId);
                     clear.setLong(2, teamId);
                     clear.executeUpdate();
                 }
-                try (PreparedStatement setB = conn.prepareStatement(setSql)) {
+                try (PreparedStatement setB = lease.connection().prepareStatement(setSql)) {
                     setB.setQueryTimeout(10);
                     setNullableInt(setB, 1, jerseyA);
                     setB.setLong(2, playerBId);
                     setB.setLong(3, teamId);
                     setB.executeUpdate();
                 }
-                try (PreparedStatement setA = conn.prepareStatement(setSql)) {
+                try (PreparedStatement setA = lease.connection().prepareStatement(setSql)) {
                     setA.setQueryTimeout(10);
                     setNullableInt(setA, 1, jerseyB);
                     setA.setLong(2, playerAId);
                     setA.setLong(3, teamId);
                     setA.executeUpdate();
                 }
-                conn.commit();
+                if (lease.owned()) lease.connection().commit();
             } catch (SQLException e) {
-                conn.rollback();
+                if (lease.owned()) lease.connection().rollback();
                 throw e;
             }
         }
@@ -172,7 +171,7 @@ public final class JdbcPlayerDao implements PlayerRepository {
     @Override
     public void updateEligible(long playerId, boolean eligible) throws SQLException {
         String sql = "UPDATE dbo.[players] SET eligible = ? WHERE player_id = ?";
-        try (Connection conn = Database.open(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (TeamsJdbc.Lease lease = TeamsJdbc.open(); PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setQueryTimeout(10);
             ps.setBoolean(1, eligible);
             ps.setLong(2, playerId);
@@ -183,7 +182,7 @@ public final class JdbcPlayerDao implements PlayerRepository {
     @Override
     public void delete(long playerId) throws SQLException {
         String sql = "DELETE FROM dbo.[players] WHERE player_id = ?";
-        try (Connection conn = Database.open(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (TeamsJdbc.Lease lease = TeamsJdbc.open(); PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setQueryTimeout(10);
             ps.setLong(1, playerId);
             ps.executeUpdate();

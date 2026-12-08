@@ -10,9 +10,16 @@ public final class SeasonRegistrationInfo {
     private final int playersPerSide;
     private final String status;
     private final boolean registrationClosed;
+    private final int rosterLimit;
+    private final boolean hasFixtures;
 
     public SeasonRegistrationInfo(long seasonId, long competitionId, String name,
                                   int playersPerSide, String status, boolean registrationClosed) {
+        this(seasonId,competitionId,name,playersPerSide,status,registrationClosed,32,false);
+    }
+
+    public SeasonRegistrationInfo(long seasonId,long competitionId,String name,int playersPerSide,String status,boolean registrationClosed,int rosterLimit,boolean hasFixtures){
+        this.rosterLimit=rosterLimit; this.hasFixtures=hasFixtures;
         this.seasonId = seasonId;
         this.competitionId = competitionId;
         this.name = name;
@@ -27,4 +34,6 @@ public final class SeasonRegistrationInfo {
     public int getPlayersPerSide() { return playersPerSide; }
     public String getStatus() { return status; }
     public boolean isRegistrationClosed() { return registrationClosed; }
+    public int getRosterLimit(){return rosterLimit;}
+    public boolean isRosterEditable(){return !hasFixtures && ("draft".equals(status)||"scheduled".equals(status));}
 }

@@ -47,16 +47,16 @@ public final class MatchLineupService {
         if (!Team.STATUS_APPROVED.equals(team.getStatus())) {
             throw new IllegalStateException("Chỉ đội bóng đã được duyệt mới được đăng ký đội hình trận.");
         }
-        if (!"upcoming".equals(match.getStatus())) {
+        if (!Set.of("scheduled","ongoing").contains(season.getStatus()) || !"upcoming".equals(match.getStatus())) {
             throw new IllegalStateException("Chỉ có thể đăng ký đội hình khi trận đấu chưa diễn ra (upcoming).");
         }
-        if (items == null || items.isEmpty()) {
+        if (items == null || items.isEmpty() || items.size()>season.getRosterLimit()) {
             throw new IllegalArgumentException("Danh sách đội hình không được để trống.");
         }
 
         List<MatchLineupEntry> existing = lineupRepo.findByMatchAndTeam(matchId, teamId);
         boolean alreadyApproved = existing.stream().anyMatch(e -> e.getApprovedAt() != null);
-        if (alreadyApproved && !actor.isOrganizer()) {
+        if (alreadyApproved) {
             throw new IllegalStateException("Đội hình đã được phê duyệt, HLV không thể tự chỉnh sửa.");
         }
 
@@ -139,6 +139,10 @@ public final class MatchLineupService {
         MatchContext match = requireMatch(matchId);
         SeasonRegistrationInfo season = requireSeason(match.getSeasonId());
         TeamsAuthorization.requireLineupApprover(actor, match, season);
+        Team team=requireTeam(teamId);
+        if(team.getSeasonId()!=match.getSeasonId()||!Team.STATUS_APPROVED.equals(team.getStatus())||
+           !Set.of("scheduled","ongoing").contains(season.getStatus())||!"upcoming".equals(match.getStatus()))
+            throw new IllegalStateException("Chỉ duyệt đội hình hợp lệ trước khi trận bắt đầu.");
 
         if (!match.includesTeam(teamId)) {
             throw new IllegalArgumentException("Đội bóng không tham gia trận đấu này.");
@@ -147,12 +151,34 @@ public final class MatchLineupService {
         if (existing.isEmpty()) {
             throw new IllegalStateException("Đội bóng chưa nộp đội hình cho trận đấu này.");
         }
+        if(existing.stream().anyMatch(e->e.getApprovedAt()!=null))throw new IllegalStateException("Đội hình đã duyệt.");
+        Map<Long,Player> current=new HashMap<>();
+        for(Player p:playerRepo.findByTeam(teamId,false))current.put(p.getPlayerId(),p);
+        int starters=0,gk=0,captains=0;
+        for(MatchLineupEntry e:existing){
+            Player p=current.get(e.getPlayerId());
+            if(p==null||!p.isEligible()||p.getJerseyNumber()==null||p.getJerseyNumber()<1||p.getJerseyNumber()>99)
+                throw new IllegalStateException("Đội hình có cầu thủ không đủ điều kiện.");
+            if("starter".equals(e.getSelectionType())){starters++;if("GK".equals(p.getPosition()))gk++;if(e.isCaptain())captains++;}
+            else if(e.isCaptain())throw new IllegalStateException("Đội trưởng phải đá chính.");
+        }
+        if(starters!=season.getPlayersPerSide()||gk<1||captains!=1||existing.size()>season.getRosterLimit())
+            throw new IllegalStateException("Đội hình không còn đúng điều lệ.");
         lineupRepo.approveLineup(matchId, teamId, actor.getUserId(), LocalDateTime.now());
         return lineupRepo.findByMatchAndTeam(matchId, teamId);
     }
 
     public List<MatchLineupEntry> getLineup(long matchId, long teamId) throws SQLException {
         return lineupRepo.findByMatchAndTeam(matchId, teamId);
+    }
+
+    public List<MatchLineupEntry> getLineupForManage(TeamsActor actor,long matchId,long teamId)throws SQLException{
+        MatchContext match=requireMatch(matchId);Team team=requireTeam(teamId);
+        SeasonRegistrationInfo season=requireSeason(match.getSeasonId());
+        if(team.getSeasonId()!=match.getSeasonId()||!match.includesTeam(teamId))throw new IllegalArgumentException("Đội không thuộc trận đấu.");
+        if(actor!=null&&actor.isReferee())TeamsAuthorization.requireLineupApprover(actor,match,season);
+        else TeamsAuthorization.requireTeamManager(actor,team,season);
+        return lineupRepo.findByMatchAndTeam(matchId,teamId);
     }
 
     private MatchContext requireMatch(long matchId) throws SQLException {

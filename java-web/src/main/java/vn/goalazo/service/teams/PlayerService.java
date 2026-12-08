@@ -42,6 +42,7 @@ public final class PlayerService {
         TeamsAuthorization.requireTeamManager(actor, team, season);
         ensureRegistrationEditable(actor, season);
 
+        if(playerRepo.findByTeam(teamId,false).size()>=season.getRosterLimit())throw new IllegalStateException("Đội đã đủ giới hạn cầu thủ.");
         String cleanName = TeamService.requireText(fullName, "Họ tên cầu thủ", 150);
         String cleanPos = validatePosition(position);
         validateBirthDate(birthDate);
@@ -138,9 +139,7 @@ public final class PlayerService {
     }
 
     private void ensureRegistrationEditable(TeamsActor actor, SeasonRegistrationInfo season) {
-        if (season.isRegistrationClosed() && !actor.isOrganizer()) {
-            throw new IllegalStateException("Mùa giải đã chốt đăng ký, không thể thay đổi danh sách cầu thủ.");
-        }
+        TeamService.requireRosterEditable(actor,season);
     }
 
     private void validateJerseyIfPresent(long teamId, Integer jerseyNumber, Long excludePlayerId) throws SQLException {
@@ -159,7 +158,7 @@ public final class PlayerService {
         if (position == null || position.isBlank()) {
             throw new IllegalArgumentException("Vị trí thi đấu không được để trống (GK, DF, MF, FW).");
         }
-        String upper = position.trim().toUpperCase();
+        String upper = position.trim().toUpperCase(java.util.Locale.ROOT);
         if (!VALID_POSITIONS.contains(upper)) {
             throw new IllegalArgumentException("Vị trí thi đấu không hợp lệ (chỉ chấp nhận GK, DF, MF, FW).");
         }

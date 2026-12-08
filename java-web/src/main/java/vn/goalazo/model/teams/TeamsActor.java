@@ -57,7 +57,7 @@ public final class TeamsActor {
             return true;
         }
         if (seasonId != null) {
-            return seasonId.longValue() == targetSeasonId;
+            return seasonId.longValue() == targetSeasonId && (competitionId==null||competitionId.equals(targetCompetitionId));
         }
         if (competitionId != null && targetCompetitionId != null) {
             return competitionId.longValue() == targetCompetitionId.longValue();

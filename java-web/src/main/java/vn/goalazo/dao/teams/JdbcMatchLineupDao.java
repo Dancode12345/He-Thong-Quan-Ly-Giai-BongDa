@@ -1,6 +1,5 @@
 package vn.goalazo.dao.teams;
 
-import vn.goalazo.config.Database;
 import vn.goalazo.model.teams.MatchContext;
 import vn.goalazo.model.teams.MatchLineupEntry;
 
@@ -22,7 +21,7 @@ public final class JdbcMatchLineupDao implements MatchLineupRepository {
             FROM dbo.[match_officials]
             WHERE match_id = ? AND official_role IN ('referee', 'supervisor') AND status <> 'cancelled'
             """;
-        try (Connection conn = Database.open(); PreparedStatement ps = conn.prepareStatement(matchSql)) {
+        try (TeamsJdbc.Lease lease = TeamsJdbc.open(); PreparedStatement ps = lease.connection().prepareStatement(matchSql)) {
             ps.setQueryTimeout(10);
             ps.setLong(1, matchId);
             try (ResultSet rs = ps.executeQuery()) {
@@ -37,7 +36,7 @@ public final class JdbcMatchLineupDao implements MatchLineupRepository {
                 String status = rs.getString("status");
 
                 Set<Long> referees = new HashSet<>();
-                try (PreparedStatement ops = conn.prepareStatement(officialsSql)) {
+                try (PreparedStatement ops = lease.connection().prepareStatement(officialsSql)) {
                     ops.setQueryTimeout(10);
                     ops.setLong(1, matchId);
                     try (ResultSet ors = ops.executeQuery()) {
@@ -65,7 +64,7 @@ public final class JdbcMatchLineupDao implements MatchLineupRepository {
                      p.jersey_number, p.full_name
             """;
         List<MatchLineupEntry> entries = new ArrayList<>();
-        try (Connection conn = Database.open(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (TeamsJdbc.Lease lease = TeamsJdbc.open(); PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setQueryTimeout(10);
             ps.setLong(1, matchId);
             ps.setLong(2, teamId);
@@ -105,16 +104,16 @@ public final class JdbcMatchLineupDao implements MatchLineupRepository {
                 (match_id, team_id, player_id, selection_type, is_captain, match_status)
             VALUES (?, ?, ?, ?, ?, ?)
             """;
-        try (Connection conn = Database.open()) {
-            conn.setAutoCommit(false);
+        try (TeamsJdbc.Lease lease = TeamsJdbc.open()) {
+            if (lease.owned()) lease.connection().setAutoCommit(false);
             try {
-                try (PreparedStatement del = conn.prepareStatement(deleteSql)) {
+                try (PreparedStatement del = lease.connection().prepareStatement(deleteSql)) {
                     del.setQueryTimeout(10);
                     del.setLong(1, matchId);
                     del.setLong(2, teamId);
                     del.executeUpdate();
                 }
-                try (PreparedStatement ins = conn.prepareStatement(insertSql)) {
+                try (PreparedStatement ins = lease.connection().prepareStatement(insertSql)) {
                     ins.setQueryTimeout(10);
                     for (MatchLineupEntry entry : entries) {
                         ins.setLong(1, matchId);
@@ -127,9 +126,9 @@ public final class JdbcMatchLineupDao implements MatchLineupRepository {
                     }
                     ins.executeBatch();
                 }
-                conn.commit();
+                if (lease.owned()) lease.connection().commit();
             } catch (SQLException e) {
-                conn.rollback();
+                if (lease.owned()) lease.connection().rollback();
                 throw e;
             }
         }
@@ -142,7 +141,7 @@ public final class JdbcMatchLineupDao implements MatchLineupRepository {
             SET approved_by = ?, approved_at = ?
             WHERE match_id = ? AND team_id = ?
             """;
-        try (Connection conn = Database.open(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (TeamsJdbc.Lease lease = TeamsJdbc.open(); PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setQueryTimeout(10);
             ps.setLong(1, approvedBy);
             ps.setTimestamp(2, Timestamp.valueOf(approvedAt));

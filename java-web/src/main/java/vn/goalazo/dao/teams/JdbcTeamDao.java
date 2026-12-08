@@ -1,6 +1,5 @@
 package vn.goalazo.dao.teams;
 
-import vn.goalazo.config.Database;
 import vn.goalazo.model.teams.SeasonRegistrationInfo;
 import vn.goalazo.model.teams.Team;
 
@@ -22,11 +21,13 @@ public final class JdbcTeamDao implements TeamRepository {
     @Override
     public Optional<SeasonRegistrationInfo> findSeasonInfo(long seasonId) throws SQLException {
         String sql = """
-            SELECT season_id, competition_id, name, players_per_side, status, registration_closed
-            FROM dbo.[seasons]
+            SELECT season_id, competition_id, name, players_per_side, status, registration_closed,
+                   COALESCE(TRY_CONVERT(int,JSON_VALUE(s.competition_profile,'$.rosterLimit')),32) AS roster_limit,
+                   CASE WHEN EXISTS(SELECT 1 FROM dbo.matches m WHERE m.season_id=s.season_id) THEN 1 ELSE 0 END AS has_fixtures
+            FROM dbo.[seasons] s
             WHERE season_id = ?
             """;
-        try (Connection conn = Database.open(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (TeamsJdbc.Lease lease = TeamsJdbc.open(); PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setQueryTimeout(10);
             ps.setLong(1, seasonId);
             try (ResultSet rs = ps.executeQuery()) {
@@ -39,7 +40,7 @@ public final class JdbcTeamDao implements TeamRepository {
                     rs.getString("name"),
                     rs.getInt("players_per_side"),
                     rs.getString("status"),
-                    rs.getBoolean("registration_closed")
+                    rs.getBoolean("registration_closed"),rs.getInt("roster_limit"),rs.getBoolean("has_fixtures")
                 ));
             }
         }
@@ -48,7 +49,7 @@ public final class JdbcTeamDao implements TeamRepository {
     @Override
     public Optional<Team> findById(long teamId) throws SQLException {
         String sql = BASE_SELECT + " WHERE t.team_id = ?";
-        try (Connection conn = Database.open(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (TeamsJdbc.Lease lease = TeamsJdbc.open(); PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setQueryTimeout(10);
             ps.setLong(1, teamId);
             try (ResultSet rs = ps.executeQuery()) {
@@ -64,7 +65,7 @@ public final class JdbcTeamDao implements TeamRepository {
             ? " WHERE t.season_id = ? AND t.status = ? ORDER BY g.sort_order, t.name"
             : " WHERE t.season_id = ? ORDER BY g.sort_order, t.name");
         List<Team> teams = new ArrayList<>();
-        try (Connection conn = Database.open(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (TeamsJdbc.Lease lease = TeamsJdbc.open(); PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setQueryTimeout(10);
             ps.setMaxRows(500);
             ps.setLong(1, seasonId);
@@ -85,7 +86,7 @@ public final class JdbcTeamDao implements TeamRepository {
         String sql = excludeTeamId == null
             ? "SELECT 1 FROM dbo.[teams] WHERE season_id = ? AND LOWER(LTRIM(RTRIM(name))) = LOWER(LTRIM(RTRIM(?)))"
             : "SELECT 1 FROM dbo.[teams] WHERE season_id = ? AND LOWER(LTRIM(RTRIM(name))) = LOWER(LTRIM(RTRIM(?))) AND team_id <> ?";
-        try (Connection conn = Database.open(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (TeamsJdbc.Lease lease = TeamsJdbc.open(); PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setQueryTimeout(10);
             ps.setLong(1, seasonId);
             ps.setString(2, name);
@@ -106,8 +107,8 @@ public final class JdbcTeamDao implements TeamRepository {
                  home_color, away_color, coach_name, management_json, status, review_note)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
-        try (Connection conn = Database.open();
-             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+        try (TeamsJdbc.Lease lease = TeamsJdbc.open();
+             PreparedStatement ps = lease.connection().prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setQueryTimeout(10);
             ps.setLong(1, team.getSeasonId());
             setNullableLong(ps, 2, team.getGroupId());
@@ -134,12 +135,13 @@ public final class JdbcTeamDao implements TeamRepository {
 
     @Override
     public void updateReviewStatus(long teamId, String status, String reviewNote) throws SQLException {
-        String sql = "UPDATE dbo.[teams] SET status = ?, review_note = ? WHERE team_id = ?";
-        try (Connection conn = Database.open(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        String sql = "UPDATE dbo.[teams] SET status = ?, review_note = ?, group_id=CASE WHEN ?='approved' THEN group_id ELSE NULL END WHERE team_id = ?";
+        try (TeamsJdbc.Lease lease = TeamsJdbc.open(); PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setQueryTimeout(10);
             ps.setString(1, status);
             ps.setString(2, reviewNote);
-            ps.setLong(3, teamId);
+            ps.setString(3,status);
+            ps.setLong(4, teamId);
             ps.executeUpdate();
         }
     }
@@ -152,7 +154,7 @@ public final class JdbcTeamDao implements TeamRepository {
             SET short_name = ?, city = ?, home_color = ?, away_color = ?, coach_name = ?, management_json = ?
             WHERE team_id = ?
             """;
-        try (Connection conn = Database.open(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (TeamsJdbc.Lease lease = TeamsJdbc.open(); PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setQueryTimeout(10);
             ps.setString(1, shortName);
             ps.setString(2, city);
@@ -167,8 +169,8 @@ public final class JdbcTeamDao implements TeamRepository {
 
     @Override
     public void setSeasonRegistrationClosed(long seasonId, boolean closed) throws SQLException {
-        String sql = "UPDATE dbo.[seasons] SET registration_closed = ? WHERE season_id = ?";
-        try (Connection conn = Database.open(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        String sql = "UPDATE dbo.[seasons] SET registration_closed = ?, registration_online=0 WHERE season_id = ?";
+        try (TeamsJdbc.Lease lease = TeamsJdbc.open(); PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setQueryTimeout(10);
             ps.setBoolean(1, closed);
             ps.setLong(2, seasonId);

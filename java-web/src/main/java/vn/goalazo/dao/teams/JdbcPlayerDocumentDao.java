@@ -1,6 +1,5 @@
 package vn.goalazo.dao.teams;
 
-import vn.goalazo.config.Database;
 import vn.goalazo.model.teams.PlayerDocument;
 
 import java.sql.*;
@@ -19,7 +18,7 @@ public final class JdbcPlayerDocumentDao implements PlayerDocumentRepository {
     @Override
     public Optional<PlayerDocument> findById(long documentId) throws SQLException {
         String sql = BASE_SELECT + " WHERE document_id = ?";
-        try (Connection conn = Database.open(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (TeamsJdbc.Lease lease = TeamsJdbc.open(); PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setQueryTimeout(10);
             ps.setLong(1, documentId);
             try (ResultSet rs = ps.executeQuery()) {
@@ -32,7 +31,7 @@ public final class JdbcPlayerDocumentDao implements PlayerDocumentRepository {
     public List<PlayerDocument> findByPlayer(long playerId) throws SQLException {
         String sql = BASE_SELECT + " WHERE player_id = ? ORDER BY doc_type, document_id DESC";
         List<PlayerDocument> docs = new ArrayList<>();
-        try (Connection conn = Database.open(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (TeamsJdbc.Lease lease = TeamsJdbc.open(); PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setQueryTimeout(10);
             ps.setLong(1, playerId);
             try (ResultSet rs = ps.executeQuery()) {
@@ -51,8 +50,8 @@ public final class JdbcPlayerDocumentDao implements PlayerDocumentRepository {
                 (player_id, doc_type, private_file_key, verify_status, verified_by, verified_at)
             VALUES (?, ?, ?, ?, ?, ?)
             """;
-        try (Connection conn = Database.open();
-             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+        try (TeamsJdbc.Lease lease = TeamsJdbc.open();
+             PreparedStatement ps = lease.connection().prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setQueryTimeout(10);
             ps.setLong(1, document.getPlayerId());
             ps.setString(2, document.getDocType());
@@ -87,10 +86,10 @@ public final class JdbcPlayerDocumentDao implements PlayerDocumentRepository {
             WHERE document_id = ? AND player_id = ?
             """;
         String updatePlayer = "UPDATE dbo.[players] SET eligible = ? WHERE player_id = ?";
-        try (Connection conn = Database.open()) {
-            conn.setAutoCommit(false);
+        try (TeamsJdbc.Lease lease = TeamsJdbc.open()) {
+            if (lease.owned()) lease.connection().setAutoCommit(false);
             try {
-                try (PreparedStatement ps = conn.prepareStatement(updateDoc)) {
+                try (PreparedStatement ps = lease.connection().prepareStatement(updateDoc)) {
                     ps.setQueryTimeout(10);
                     ps.setString(1, verifyStatus);
                     ps.setLong(2, verifiedBy);
@@ -99,15 +98,15 @@ public final class JdbcPlayerDocumentDao implements PlayerDocumentRepository {
                     ps.setLong(5, playerId);
                     ps.executeUpdate();
                 }
-                try (PreparedStatement ps = conn.prepareStatement(updatePlayer)) {
+                try (PreparedStatement ps = lease.connection().prepareStatement(updatePlayer)) {
                     ps.setQueryTimeout(10);
                     ps.setBoolean(1, newEligible);
                     ps.setLong(2, playerId);
                     ps.executeUpdate();
                 }
-                conn.commit();
+                if (lease.owned()) lease.connection().commit();
             } catch (SQLException e) {
-                conn.rollback();
+                if (lease.owned()) lease.connection().rollback();
                 throw e;
             }
         }
