@@ -1,9 +1,8 @@
 
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ include file="../header.jspf" %>
 
-<main class="site-container">
+<main id="main" class="site-container">
     <section class="manage-card site-surface">
         <div class="workspace-heading">
             <div>
@@ -11,7 +10,7 @@
                 <p>Thêm, chỉnh sửa, tìm kiếm và quản lý trạng thái tin tức.</p>
             </div>
             <a class="site-button site-button-secondary"
-               href="<c:url value='/manage/competitions'/>">
+               href="<c:url value='/manage/content'><c:param name='season' value='${selectedSeason}'/></c:url>">
                 Quay lại quản lý
             </a>
         </div>
@@ -26,6 +25,9 @@
             </p>
         </c:if>
 
+        <form method="get" action="<c:url value='/manage/content/news'/>" class="content-season"><label>Mùa giải <select name="season" required><c:forEach var="s" items="${availableSeasons}"><option value="${s.id}" <c:if test="${s.id eq selectedSeason}">selected</c:if>><c:out value="${s.label}"/></option></c:forEach></select></label> <button type="submit">Chọn mùa giải</button></form>
+<c:if test="${empty selectedSeason}"><p>Chưa có mùa giải được phân quyền.</p></c:if>
+<c:if test="${not empty selectedSeason}">
         <!-- FORM THÊM / CHỈNH SỬA -->
         <section class="manage-section">
             <h2>
@@ -40,7 +42,7 @@
             </h2>
 
             <form class="manage-form" method="post"
-                  action="<c:url value='/manage/content'/>">
+                  action="<c:url value='/manage/content/news'/>">
 
                 <input type="hidden" name="csrf"
                        value="<c:out value='${csrf}'/>">
@@ -77,11 +79,7 @@
                     </select>
                 </label>
 
-                <label>
-                    Mùa giải (ID, có thể để trống)
-                    <input type="number" name="seasonId" min="1"
-                           value="<c:out value='${editNews.seasonId}'/>">
-                </label>
+                <input type="hidden" name="seasonId" value="<c:out value='${selectedSeason}'/>">
 
                 <label>
                     Đường dẫn hình ảnh
@@ -91,7 +89,7 @@
 
                 <label>
                     Nội dung
-                    <textarea name="content" rows="8" required><c:out value="${editNews.content}"/></textarea>
+                    <textarea name="content" rows="8" maxlength="10000" required><c:out value="${editNews.content}"/></textarea>
                 </label>
 
                 <label>
@@ -124,7 +122,7 @@
                     </button>
 
                     <a class="site-button site-button-secondary"
-                       href="<c:url value='/manage/content'/>">
+                       href="<c:url value='/manage/content/news'><c:param name='season' value='${selectedSeason}'/></c:url>">
                         Làm mới biểu mẫu
                     </a>
                 </div>
@@ -135,8 +133,9 @@
         <section class="manage-section">
             <h2>Danh sách tin tức</h2>
 
-            <form method="get" action="<c:url value='/manage/content'/>"
+            <form method="get" action="<c:url value='/manage/content/news'/>"
                   class="filter-grid">
+<input type="hidden" name="season" value="<c:out value='${selectedSeason}'/>">
                 <label>
                     Tìm theo tiêu đề
                     <input type="search" name="keyword"
@@ -150,7 +149,7 @@
                 </button>
 
                 <a class="site-button site-button-secondary"
-                   href="<c:url value='/manage/content'/>">
+                   href="<c:url value='/manage/content/news'><c:param name='season' value='${selectedSeason}'/></c:url>">
                     Xóa tìm kiếm
                 </a>
             </form>
@@ -193,18 +192,19 @@
 
                         <div class="management-actions">
                             <a class="site-button site-button-secondary"
-                               href="<c:url value='/manage/content'>
-                                   <c:param name='editId' value='${item.newsId}'/>
+                               href="<c:url value='/manage/content/news'>
+                                   <c:param name='season' value='${selectedSeason}'/><c:param name='editId' value='${item.newsId}'/>
                                </c:url>">
                                 Chỉnh sửa
                             </a>
 
                             <c:if test="${item.status ne 'published'}">
                                 <form method="post"
-                                      action="<c:url value='/manage/content'/>">
+                                      action="<c:url value='/manage/content/news'/>">
                                     <input type="hidden" name="csrf"
                                            value="<c:out value='${csrf}'/>">
                                     <input type="hidden" name="action" value="status">
+<input type="hidden" name="seasonId" value="<c:out value='${selectedSeason}'/>">
                                     <input type="hidden" name="newsId"
                                            value="<c:out value='${item.newsId}'/>">
                                     <input type="hidden" name="status" value="published">
@@ -218,10 +218,11 @@
 
                             <c:if test="${item.status eq 'published'}">
                                 <form method="post"
-                                      action="<c:url value='/manage/content'/>">
+                                      action="<c:url value='/manage/content/news'/>">
                                     <input type="hidden" name="csrf"
                                            value="<c:out value='${csrf}'/>">
                                     <input type="hidden" name="action" value="status">
+<input type="hidden" name="seasonId" value="<c:out value='${selectedSeason}'/>">
                                     <input type="hidden" name="newsId"
                                            value="<c:out value='${item.newsId}'/>">
                                     <input type="hidden" name="status" value="hidden">
@@ -241,6 +242,7 @@
                 <p class="muted">Chưa có tin tức nào.</p>
             </c:if>
         </section>
+</c:if>
     </section>
 </main>
 

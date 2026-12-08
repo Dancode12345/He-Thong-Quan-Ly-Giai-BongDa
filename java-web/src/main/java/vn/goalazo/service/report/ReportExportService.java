@@ -153,15 +153,16 @@ public final class ReportExportService {
             ReportDao.Summary summary,
             List<ReportDao.MatchRow> matches,
             List<ReportDao.PlayerRow> players,
-            String fontPath)
+            byte[] fontBytes)
             throws IOException, DocumentException {
 
         ByteArrayOutputStream output = new ByteArrayOutputStream();
 
         BaseFont baseFont = BaseFont.createFont(
-                fontPath,
+                "arial.ttf",
                 BaseFont.IDENTITY_H,
-                BaseFont.EMBEDDED);
+                BaseFont.EMBEDDED,
+                false, fontBytes, null);
 
         Font titleFont = new Font(baseFont, 18, Font.BOLD);
         Font headingFont = new Font(baseFont, 13, Font.BOLD);
@@ -220,6 +221,7 @@ public final class ReportExportService {
             addCell(matchTable, normalFont, value(match.resultType()));
         }
 
+        matchTable.setHeaderRows(1);
         document.add(matchTable);
         document.add(new Paragraph(" "));
 
@@ -245,6 +247,7 @@ public final class ReportExportService {
                     String.valueOf(player.assists()));
         }
 
+        playerTable.setHeaderRows(1);
         document.add(playerTable);
         document.close();
 

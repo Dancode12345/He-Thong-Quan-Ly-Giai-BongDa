@@ -8,93 +8,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Quản lý điều lệ và văn bản</title>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background: #f4f7fb;
-            color: #243247;
-            margin: 0;
-            padding: 28px;
-        }
-        .container {
-            max-width: 1150px;
-            margin: auto;
-        }
-        h1 { color: #005baa; }
-        .panel {
-            background: white;
-            padding: 22px;
-            margin: 20px 0;
-            border-radius: 10px;
-            box-shadow: 0 2px 8px #0000000d;
-        }
-        .form-grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 14px;
-        }
-        label {
-            display: block;
-            font-weight: bold;
-            margin-bottom: 6px;
-        }
-        input, textarea, select {
-            width: 100%;
-            box-sizing: border-box;
-            padding: 10px;
-            border: 1px solid #ccd5df;
-            border-radius: 6px;
-            font: inherit;
-        }
-        textarea {
-            min-height: 120px;
-            resize: vertical;
-        }
-        .full { grid-column: 1 / -1; }
-        button, .btn {
-            display: inline-block;
-            border: 0;
-            border-radius: 6px;
-            padding: 9px 14px;
-            background: #005baa;
-            color: white;
-            text-decoration: none;
-            cursor: pointer;
-            font: inherit;
-        }
-        .secondary { background: #64748b; }
-        .warning { background: #b7791f; }
-        .danger { background: #b42318; }
-        .search {
-            display: flex;
-            gap: 10px;
-        }
-        .search input { flex: 1; }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            background: white;
-        }
-        th, td {
-            padding: 11px;
-            border-bottom: 1px solid #e5eaf0;
-            text-align: left;
-            vertical-align: top;
-        }
-        th { background: #edf4fb; }
-        .actions {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-        }
-        .status { font-weight: bold; }
-        @media (max-width: 700px) {
-            body { padding: 12px; }
-            .form-grid { grid-template-columns: 1fr; }
-            .full { grid-column: auto; }
-            .table-wrap { overflow-x: auto; }
-        }
-    </style>
+    <link rel="stylesheet" href="<c:url value='/assets/portal/regulations-admin.css'/>">
 </head>
 <body>
 <div class="container">
@@ -103,12 +17,17 @@
     <p>Thêm mới, chỉnh sửa, tìm kiếm và cập nhật trạng thái văn bản theo mùa giải.</p>
 
     <c:if test="${not empty sessionScope.regulationError}">
-        <div class="panel" style="color:#b42318">
+        <div class="panel" class="panel-error">
             <c:out value="${sessionScope.regulationError}"/>
         </div>
         <c:remove var="regulationError" scope="session"/>
     </c:if>
 
+    <p><a class="btn secondary" href="<c:url value='/manage/content'><c:param name='season' value='${selectedSeason}'/></c:url>">← Quản lý nội dung</a></p>
+    <form method="get" action="<c:url value='/manage/content/regulations'/>" class="content-season"><label>Mùa giải <select name="season" required><c:forEach var="s" items="${availableSeasons}"><option value="${s.id}" <c:if test="${s.id eq selectedSeason}">selected</c:if>><c:out value="${s.label}"/></option></c:forEach></select></label> <button type="submit">Chọn mùa giải</button></form>
+<c:if test="${empty selectedSeason}"><p>Chưa có mùa giải được phân quyền.</p></c:if>
+    <c:if test="${not empty param.saved}"><p>Đã lưu thay đổi.</p></c:if>
+<c:if test="${not empty selectedSeason}">
     <section class="panel">
         <h2>
             <c:choose>
@@ -121,7 +40,7 @@
             </c:choose>
         </h2>
 
-        <form method="post" action="${pageContext.request.contextPath}/manage/regulations">
+        <form method="post" action="${pageContext.request.contextPath}/manage/content/regulations">
             <input type="hidden" name="csrf" value="<c:out value='${csrf}'/>">
             <input type="hidden" name="action" value="save">
 
@@ -131,17 +50,12 @@
             </c:if>
 
             <div class="form-grid">
-                <div>
-                    <label for="seasonId">Mã mùa giải</label>
-                    <input id="seasonId" name="seasonId" type="number"
-                           min="1" required
-                           value="<c:out value='${editRegulation.seasonId}'/>">
-                </div>
+                <input type="hidden" name="seasonId" value="<c:out value='${selectedSeason}'/>">
 
                 <div>
                     <label for="version">Phiên bản</label>
                     <input id="version" name="version" type="number"
-                           min="0" max="65535" required
+                           min="1" max="65535" required
                            value="<c:out value='${not empty editRegulation ? editRegulation.version : 1}'/>">
                 </div>
 
@@ -154,13 +68,13 @@
 
                 <div class="full">
                     <label for="content">Nội dung</label>
-                    <textarea id="content" name="content"><c:out value="${editRegulation.content}"/></textarea>
+                    <textarea id="content" name="content" maxlength="10000" required><c:out value="${editRegulation.content}"/></textarea>
                 </div>
 
                 <div class="full">
                     <label for="attachmentUrl">Đường dẫn tệp đính kèm</label>
                     <input id="attachmentUrl" name="attachmentUrl"
-                           type="url" maxlength="500"
+                           type="text" maxlength="500"
                            value="<c:out value='${editRegulation.attachmentUrl}'/>">
                 </div>
 
@@ -189,10 +103,10 @@
                 </div>
             </div>
 
-            <p style="margin-top:18px">
+            <p class="content-spacing">
                 <button type="submit">Lưu văn bản</button>
                 <a class="btn secondary"
-                   href="${pageContext.request.contextPath}/manage/regulations">
+                   href="<c:url value='/manage/content/regulations'><c:param name='season' value='${selectedSeason}'/></c:url>">
                     Làm mới
                 </a>
             </p>
@@ -203,14 +117,15 @@
         <h2>Danh sách văn bản</h2>
 
         <form class="search" method="get"
-              action="${pageContext.request.contextPath}/manage/regulations">
+              action="${pageContext.request.contextPath}/manage/content/regulations">
+<input type="hidden" name="season" value="<c:out value='${selectedSeason}'/>">
             <input type="text" name="keyword"
                    placeholder="Nhập tên văn bản cần tìm..."
                    value="<c:out value='${keyword}'/>">
             <button type="submit">Tìm kiếm</button>
         </form>
 
-        <div class="table-wrap" style="margin-top:18px">
+        <div class="table-wrap content-spacing">
             <table>
                 <thead>
                 <tr>
@@ -240,23 +155,22 @@
                         </td>
                         <td>
                             <div class="actions">
-                                <a class="btn"
-                                   href="${pageContext.request.contextPath}/manage/regulations?editId=${item.regulationId}">
-                                    Sửa
-                                </a>
+                                <c:if test="${item.status ne 'published'}"><a class="btn"
+                                   href="<c:url value='/manage/content/regulations'><c:param name='season' value='${selectedSeason}'/><c:param name='editId' value='${item.regulationId}'/></c:url>">Sửa</a></c:if>
 
                                 <form method="post"
-                                      action="${pageContext.request.contextPath}/manage/regulations">
+                                      action="${pageContext.request.contextPath}/manage/content/regulations">
                                     <input type="hidden" name="csrf"
                                            value="<c:out value='${csrf}'/>">
                                     <input type="hidden" name="action" value="status">
+<input type="hidden" name="seasonId" value="<c:out value='${selectedSeason}'/>">
                                     <input type="hidden" name="regulationId"
                                            value="<c:out value='${item.regulationId}'/>">
 
                                     <select name="status" aria-label="Trạng thái mới">
-                                        <option value="draft">Bản nháp</option>
-                                        <option value="published">Công bố</option>
-                                        <option value="hidden">Ẩn</option>
+                                        <c:if test="${item.status ne 'published'}"><option value="draft" <c:if test="${item.status eq 'draft'}">selected</c:if>>Bản nháp</option></c:if>
+                                        <option value="published" <c:if test="${item.status eq 'published'}">selected</c:if>>Công bố</option>
+                                        <option value="hidden" <c:if test="${item.status eq 'hidden'}">selected</c:if>>Ẩn</option>
                                     </select>
                                     <button type="submit" class="warning">Cập nhật</button>
                                 </form>
@@ -275,6 +189,7 @@
         </div>
     </section>
 
+</c:if>
 </div>
 </body>
 </html>

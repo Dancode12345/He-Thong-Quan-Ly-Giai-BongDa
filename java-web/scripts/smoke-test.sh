@@ -72,6 +72,9 @@ grep -Fq 'name="csrf"' /tmp/football-check.html
 check_status 403 POST '/login'
 check_status 403 GET '/account/password'
 check_status 403 GET '/manage/system'
+check_status 403 GET '/manage/content/news'
+check_status 403 GET '/manage/content/regulations'
+check_status 200 GET '/reports'
 if [ -n "${FOOTBALL_BOOTSTRAP_PASSWORD:-}" ]; then
   python3 "$(dirname "$0")/auth-smoke.py" "$base"
 fi

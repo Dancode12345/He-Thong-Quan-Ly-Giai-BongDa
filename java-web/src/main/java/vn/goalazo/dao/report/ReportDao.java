@@ -53,6 +53,7 @@ public final class ReportDao {
               ON c.competition_id = s.competition_id
             WHERE s.season_id = ?
               AND s.status IN ('scheduled','ongoing','finished')
+              AND COALESCE(s.is_published,1)=1 AND s.is_demo=0
             """;
 
         try (Connection conn = Database.open();
@@ -91,11 +92,12 @@ public final class ReportDao {
             FROM dbo.[matches] m
             JOIN dbo.[teams] h
               ON h.team_id = m.home_team_id
-             AND h.status = 'approved'
+             AND h.season_id=m.season_id AND h.status = 'approved'
             JOIN dbo.[teams] a
               ON a.team_id = m.away_team_id
-             AND a.status = 'approved'
+             AND a.season_id=m.season_id AND a.status = 'approved'
             WHERE m.season_id = ?
+              AND EXISTS (SELECT 1 FROM dbo.seasons s WHERE s.season_id=m.season_id AND s.status IN ('scheduled','ongoing','finished') AND COALESCE(s.is_published,1)=1 AND s.is_demo=0)
               AND m.status = 'finished'
             ORDER BY m.scheduled_at, m.match_id
             """;
@@ -151,6 +153,7 @@ public final class ReportDao {
              AND t.season_id = m.season_id
              AND t.status = 'approved'
             WHERE m.season_id = ?
+              AND EXISTS (SELECT 1 FROM dbo.seasons s WHERE s.season_id=m.season_id AND s.status IN ('scheduled','ongoing','finished') AND COALESCE(s.is_published,1)=1 AND s.is_demo=0)
               AND m.status = 'finished'
               AND e.is_valid = 1
               AND e.event_type = 'goal'

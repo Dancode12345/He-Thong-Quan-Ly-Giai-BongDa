@@ -41,11 +41,13 @@ public final class ReportExportServlet extends HttpServlet {
                 return;
             }
 
+            req.setAttribute("title","Báo cáo mùa giải");
+            req.setAttribute("pagePath","/reports");
             req.setAttribute("seasons", seasons);
             req.setAttribute("selectedSeason", selectedSeason);
 
             req.getRequestDispatcher(
-                    "/WEB-INF/views/reports/index.jsp")
+                    "/WEB-INF/views/report/index.jsp")
                     .forward(req, resp);
 
         } catch (IllegalArgumentException e) {
@@ -106,20 +108,9 @@ public final class ReportExportServlet extends HttpServlet {
                     "attachment; filename=\"bao-cao-mua-giai.xlsx\"");
 
         } else {
-            String fontPath = getServletContext().getRealPath(
-                    "/WEB-INF/fonts/arial.ttf");
-
-            if (fontPath == null
-                    || !new java.io.File(fontPath).isFile()) {
-                resp.sendError(
-                        HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
-                        "Chưa tìm thấy font Arial để tạo PDF tiếng Việt.");
-                return;
-            }
-
-            try {
-                file = ReportExportService.exportPdf(
-                        summary, matches, players, fontPath);
+            try (var font=getServletContext().getResourceAsStream("/WEB-INF/fonts/arial.ttf")) {
+                if(font==null){resp.sendError(500,"Không tìm thấy font tạo PDF tiếng Việt.");return;}
+                file = ReportExportService.exportPdf(summary, matches, players, font.readAllBytes());
             } catch (com.lowagie.text.DocumentException e) {
                 getServletContext().log(
                         "Cannot generate PDF report", e);
@@ -137,6 +128,7 @@ public final class ReportExportServlet extends HttpServlet {
                     "attachment; filename=\"bao-cao-mua-giai.pdf\"");
         }
 
+        resp.setHeader("Cache-Control","no-store");
         resp.setContentLength(file.length);
         resp.getOutputStream().write(file);
     }

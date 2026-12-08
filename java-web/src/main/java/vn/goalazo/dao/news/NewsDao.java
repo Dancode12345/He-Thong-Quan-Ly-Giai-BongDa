@@ -40,66 +40,26 @@ public final class NewsDao {
         "news_id, season_id, author_id, title, slug, category, " +
         "content, image_url, status, published_at, updated_at";
 
-    // Lấy toàn bộ tin tức.
-    public List<News> findAll() throws SQLException {
-        String sql = "SELECT " + SELECT_COLUMNS +
-            " FROM dbo.news ORDER BY updated_at DESC, news_id DESC";
-
-        List<News> newsList = new ArrayList<>();
-
-        try (Connection connection = Database.open();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-
-            statement.setMaxRows(500);
-            statement.setQueryTimeout(10);
-
-            try (ResultSet rs = statement.executeQuery()) {
-                while (rs.next()) {
-                    newsList.add(mapNews(rs));
-                }
-            }
+    public List<News> findBySeason(long seasonId,String keyword)throws SQLException {
+        String sql="SELECT "+SELECT_COLUMNS+" FROM dbo.news WHERE season_id=? AND title LIKE ? ORDER BY updated_at DESC,news_id DESC";
+        List<News> result=new ArrayList<>();
+        try(Connection c=Database.open();PreparedStatement p=c.prepareStatement(sql)){
+            p.setLong(1,seasonId);p.setString(2,"%"+(keyword==null?"":keyword.trim())+"%");
+            p.setMaxRows(500);p.setQueryTimeout(10);
+            try(ResultSet r=p.executeQuery()){while(r.next())result.add(mapNews(r));}
         }
-
-        return newsList;
-    }
-
-    // Tìm kiếm tin tức theo tiêu đề.
-    public List<News> searchByTitle(String keyword) throws SQLException {
-        String sql = "SELECT " + SELECT_COLUMNS +
-            " FROM dbo.news WHERE title LIKE ? " +
-            " ORDER BY updated_at DESC, news_id DESC";
-
-        List<News> newsList = new ArrayList<>();
-
-        try (Connection connection = Database.open();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-
-            statement.setString(
-                1, "%" + (keyword == null ? "" : keyword.trim()) + "%"
-            );
-
-            statement.setMaxRows(500);
-            statement.setQueryTimeout(10);
-
-            try (ResultSet rs = statement.executeQuery()) {
-                while (rs.next()) {
-                    newsList.add(mapNews(rs));
-                }
-            }
-        }
-
-        return newsList;
+        return result;
     }
 
     // Tìm một tin tức theo ID.
-    public News findById(long newsId) throws SQLException {
+    public News findById(Connection connection,long seasonId,long newsId) throws SQLException {
         String sql = "SELECT " + SELECT_COLUMNS +
-            " FROM dbo.news WHERE news_id = ?";
+            " FROM dbo.news WHERE news_id = ? AND season_id = ?";
 
-        try (Connection connection = Database.open();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setLong(1, newsId);
+            statement.setLong(2, seasonId);
             statement.setQueryTimeout(10);
 
             try (ResultSet rs = statement.executeQuery()) {
@@ -113,7 +73,7 @@ public final class NewsDao {
     }
 
     // Thêm tin tức mới và trả về ID vừa tạo.
-    public long insert(News news) throws SQLException {
+    public long insert(Connection connection,News news) throws SQLException {
         String sql = """
             INSERT INTO dbo.news
             (season_id, author_id, title, slug, category, content,
@@ -124,8 +84,7 @@ public final class NewsDao {
                 SYSDATETIME())
             """;
 
-        try (Connection connection = Database.open();
-             PreparedStatement statement = connection.prepareStatement(
+        try (PreparedStatement statement = connection.prepareStatement(
                  sql, Statement.RETURN_GENERATED_KEYS)) {
 
             setNullableLong(statement, 1, news.getSeasonId());
@@ -154,7 +113,7 @@ public final class NewsDao {
     }
 
     // Cập nhật nội dung tin tức.
-    public boolean update(News news) throws SQLException {
+    public boolean update(Connection connection,News news) throws SQLException {
         String sql = """
             UPDATE dbo.news SET
                 season_id = ?,
@@ -171,11 +130,10 @@ public final class NewsDao {
                     ELSE published_at
                 END,
                 updated_at = SYSDATETIME()
-            WHERE news_id = ?
+            WHERE news_id = ? AND season_id = ?
             """;
 
-        try (Connection connection = Database.open();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
 
             setNullableLong(statement, 1, news.getSeasonId());
             setNullableLong(statement, 2, news.getAuthorId());
@@ -188,13 +146,14 @@ public final class NewsDao {
             statement.setString(8, news.getStatus());
             statement.setString(9, news.getStatus());
             statement.setLong(10, news.getNewsId());
+            statement.setLong(11,news.getSeasonId());
 
             return statement.executeUpdate() > 0;
         }
     }
 
     // Thay đổi trạng thái tin tức.
-    public boolean updateStatus(long newsId, String status)
+    public boolean updateStatus(Connection connection,long seasonId,long newsId, String status)
             throws SQLException {
 
         String sql = """
@@ -206,15 +165,15 @@ public final class NewsDao {
                     ELSE published_at
                 END,
                 updated_at = SYSDATETIME()
-            WHERE news_id = ?
+            WHERE news_id = ? AND season_id = ?
             """;
 
-        try (Connection connection = Database.open();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, status);
             statement.setString(2, status);
             statement.setLong(3, newsId);
+            statement.setLong(4,seasonId);
 
             return statement.executeUpdate() > 0;
         }
@@ -263,27 +222,6 @@ public final class NewsDao {
             statement.setNull(index, Types.BIGINT);
         } else {
             statement.setLong(index, value);
-        }
-    }
-     public Long findCompetitionIdBySeason(long seasonId)
-            throws SQLException {
-        String sql = """
-            SELECT competition_id
-            FROM dbo.seasons
-            WHERE season_id = ?
-            """;
-
-        try (Connection conn = Database.open();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setQueryTimeout(10);
-            ps.setLong(1, seasonId);
-
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return rs.getLong("competition_id");
-                }
-                return null;
-            }
         }
     }
 }

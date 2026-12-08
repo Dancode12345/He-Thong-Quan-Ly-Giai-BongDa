@@ -57,7 +57,7 @@ public final class RegulationService {
             status = "draft";
         }
 
-        status = status.trim().toLowerCase();
+        status = status.trim().toLowerCase(java.util.Locale.ROOT);
 
         if (!STATUSES.contains(status)) {
             throw new IllegalArgumentException(
@@ -65,22 +65,11 @@ public final class RegulationService {
             );
         }
 
-        String attachmentUrl = regulation.getAttachmentUrl();
-
-        if (attachmentUrl != null) {
-            attachmentUrl = attachmentUrl.trim();
-
-            if (attachmentUrl.isEmpty()) {
-                attachmentUrl = null;
-            }
-
-            if (attachmentUrl != null
-                    && attachmentUrl.length() > 500) {
-                throw new IllegalArgumentException(
-                        "Đường dẫn tài liệu không được vượt quá 500 ký tự."
-                );
-            }
-        }
+        String attachmentUrl=ContentAccess.optionalUrl(regulation.getAttachmentUrl());
+        String content=regulation.getContent();
+        if(content==null||content.isBlank()||content.trim().length()>10000)
+            throw new IllegalArgumentException("Nội dung điều lệ phải có từ 1 đến 10000 ký tự.");
+        regulation.setContent(content.trim());
 
         regulation.setTitle(title);
         regulation.setStatus(status);

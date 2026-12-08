@@ -33,7 +33,7 @@ public final class NewsService {
         }
 
         String title = requireText(news.getTitle(), "Tiêu đề", 255);
-        String content = requireText(news.getContent(), "Nội dung", Integer.MAX_VALUE);
+        String content = requireText(news.getContent(), "Nội dung", 10000);
 
         String category = normalizeValue(
             news.getCategory(),
@@ -53,16 +53,20 @@ public final class NewsService {
             throw new IllegalArgumentException("Trạng thái tin tức không hợp lệ.");
         }
 
-        String imageUrl = optionalText(news.getImageUrl(), "Đường dẫn hình ảnh", 500);
+        String imageUrl = ContentAccess.optionalUrl(news.getImageUrl());
 
         news.setTitle(title);
         news.setContent(content);
         news.setCategory(category);
         news.setStatus(status);
         news.setImageUrl(imageUrl);
-        news.setSlug(generateSlug(title));
+        if(news.getSlug()==null||news.getSlug().isBlank()){
+            String slug=generateSlug(title);
+            if(slug.isBlank())slug="tin-tuc";
+            news.setSlug(slug.substring(0,Math.min(200,slug.length()))+"-"+java.util.UUID.randomUUID());
+        }
 
-        if (news.getSeasonId() != null && news.getSeasonId() <= 0) {
+        if (news.getSeasonId() == null || news.getSeasonId() <= 0) {
             throw new IllegalArgumentException("Mã mùa giải không hợp lệ.");
         }
 

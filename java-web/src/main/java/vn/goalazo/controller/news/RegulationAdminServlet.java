@@ -1,229 +1,93 @@
-
 package vn.goalazo.controller.news;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
-import jakarta.servlet.http.HttpServlet;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-
-import vn.goalazo.dao.news.RegulationDao;
-import vn.goalazo.model.news.Regulation;
-import vn.goalazo.security.SessionAuth;
-import vn.goalazo.security.Viewer;
-import vn.goalazo.service.news.RegulationService;
-
+import jakarta.servlet.http.*;
 import java.io.IOException;
-import java.sql.SQLException;
-import java.time.LocalDate;
-import java.util.List;
-import java.util.Set;
+import java.sql.*;
+import vn.goalazo.config.Database;
+import vn.goalazo.dao.news.RegulationDao;
+import vn.goalazo.dao.system.AuthDao;
+import vn.goalazo.model.news.Regulation;
+import vn.goalazo.security.*;
+import vn.goalazo.service.SeasonSelection;
+import vn.goalazo.service.news.*;
 
-@WebServlet("/manage/regulations")
+@WebServlet("/manage/content/regulations")
 public final class RegulationAdminServlet extends HttpServlet {
+    private final RegulationDao dao=new RegulationDao();
 
-    private static final Set<String> REGULATION_MANAGERS =
-            Set.of("admin", "secretary");
-
-    private final RegulationDao regulationDao = new RegulationDao();
-
-    @Override
-    protected void doGet(
-            HttpServletRequest req,
-            HttpServletResponse resp)
-            throws ServletException, IOException {
-
-        Viewer viewer = SessionAuth.current(req);
-
-        if (viewer == null) {
-            resp.sendError(HttpServletResponse.SC_UNAUTHORIZED);
-            return;
-        }
-
-        try {
-            String keyword = req.getParameter("keyword");
-            List<Regulation> all = (keyword == null || keyword.isBlank())
-                    ? regulationDao.findAll()
-                    : regulationDao.searchByTitle(keyword.trim());
-
-            List<Regulation> visible = all.stream()
-                    .filter(item -> canManage(viewer, item.getSeasonId()))
-                    .toList();
-
-            req.setAttribute("regulationList", visible);
-            req.setAttribute("keyword", keyword == null ? "" : keyword);
-
-            String editId = req.getParameter("editId");
-            if (editId != null && !editId.isBlank()) {
-                long id = Long.parseLong(editId);
-                Regulation item = regulationDao.findById(id);
-
-                if (item == null
-                        || !canManage(viewer, item.getSeasonId())) {
-                    resp.sendError(HttpServletResponse.SC_FORBIDDEN);
-                    return;
+    @Override protected void doGet(HttpServletRequest req,HttpServletResponse res)throws IOException,ServletException{
+        try{
+            Viewer actor=SessionAuth.current(req);
+            var seasons=ContentAccess.seasons(actor);
+            Long season=SeasonSelection.select(req.getParameter("season"),seasons);
+            req.setAttribute("availableSeasons",seasons);
+            req.setAttribute("selectedSeason",season);
+            req.setAttribute("title","Quản lý điều lệ");
+            req.setAttribute("pagePath","/manage/content");
+            String keyword=req.getParameter("keyword");
+            if(keyword!=null&&keyword.length()>255)throw new IllegalArgumentException("Từ khóa quá dài.");
+            req.setAttribute("keyword",keyword);
+            if(season!=null){
+                req.setAttribute("regulationList",dao.findBySeason(season,keyword));
+                String raw=req.getParameter("editId");
+                if(raw!=null&&!raw.isBlank()){
+                    try(Connection c=Database.open()){
+                        ContentAccess.require(c,actor,season,false);
+                        Regulation item=dao.findById(c,season,ContentAccess.id(raw));
+                        if(item==null){res.sendError(404);return;}
+                        if("published".equals(item.getStatus())){res.sendError(409,"Tạo phiên bản mới để thay đổi điều lệ đã công bố.");return;}
+                        req.setAttribute("editRegulation",item);
+                    }
                 }
-
-                req.setAttribute("editRegulation", item);
             }
-
-            req.getRequestDispatcher(
-                    "/WEB-INF/views/news/regulations-manage.jsp")
-                    .forward(req, resp);
-
-        } catch (NumberFormatException e) {
-            resp.sendError(HttpServletResponse.SC_BAD_REQUEST);
-        } catch (SQLException e) {
-            getServletContext().log(
-                    "Cannot load regulation management page", e);
-            resp.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-        }
+            req.getRequestDispatcher("/WEB-INF/views/news/regulations-manage.jsp").forward(req,res);
+        }catch(SecurityException e){res.sendError(403);}
+         catch(IllegalArgumentException e){res.sendError(400,e.getMessage());}
+         catch(SQLException e){getServletContext().log("Content read SQLState="+e.getSQLState());res.sendError(503);}
     }
-
-    @Override
-    protected void doPost(
-            HttpServletRequest req,
-            HttpServletResponse resp)
-            throws ServletException, IOException {
-
-        req.setCharacterEncoding("UTF-8");
-
-        Viewer viewer = SessionAuth.current(req);
-
-        if (viewer == null) {
-            resp.sendError(HttpServletResponse.SC_UNAUTHORIZED);
-            return;
-        }
-
-        String action = req.getParameter("action");
-
-        try {
-            if ("save".equals(action)) {
-                saveRegulation(req, resp, viewer);
-            } else if ("status".equals(action)) {
-                updateStatus(req, resp, viewer);
-            } else {
-                resp.sendError(HttpServletResponse.SC_BAD_REQUEST);
+    @Override protected void doPost(HttpServletRequest req,HttpServletResponse res)throws IOException,ServletException{
+        long season;
+        try{
+            Viewer actor=SessionAuth.current(req);
+            if(actor==null||!actor.isOrganizer())throw new SecurityException();
+            season=ContentAccess.id(req.getParameter("seasonId"));
+            String action=req.getParameter("action"),status=ContentAccess.status(req.getParameter("status"));
+            try(Connection c=Database.open()){
+                c.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);c.setAutoCommit(false);
+                try{
+                    ContentAccess.require(c,actor,season,"published".equals(status));
+                    String raw=req.getParameter("regulationId");
+                    Long key=raw==null||raw.isBlank()?null:ContentAccess.id(raw);
+                    Regulation old=key==null?null:dao.findById(c,season,key);
+                    if(key!=null&&old==null)throw new SecurityException();
+                    if("save".equals(action)){
+                        Regulation item=new Regulation();
+                        item.setSeasonId(season);
+                        if(key!=null)item.setRegulationId(key);
+                        if(old!=null&&"published".equals(old.getStatus()))throw new IllegalArgumentException("Điều lệ đã công bố: tạo phiên bản mới thay vì sửa trực tiếp.");
+                    item.setTitle(req.getParameter("title"));item.setContent(req.getParameter("content"));
+                    item.setAttachmentUrl(req.getParameter("attachmentUrl"));item.setStatus(status);item.setUpdatedBy(actor.id());
+                    try{item.setVersion(Integer.parseInt(req.getParameter("version")));
+                        String date=req.getParameter("effectiveAt");
+                        item.setEffectiveAt(date==null||date.isBlank()?null:java.time.LocalDate.parse(date));}
+                    catch(java.time.DateTimeException|NumberFormatException e){throw new IllegalArgumentException("Phiên bản hoặc ngày hiệu lực không hợp lệ.");}
+                    if("published".equals(status)&&item.getEffectiveAt()==null)item.setEffectiveAt(java.time.LocalDate.now());
+                    RegulationService.validate(item);
+                        if(key==null)key=dao.insert(c,item);
+                        else if(!dao.update(c,item))throw new IllegalArgumentException("Bản ghi không còn có thể chỉnh sửa.");
+                    }else if("status".equals(action)&&key!=null){
+                        if("published".equals(old.getStatus())&&"draft".equals(status))throw new IllegalArgumentException("Không đưa điều lệ đã công bố về bản nháp. Hãy ẩn hoặc tạo phiên bản mới.");
+                        if(!dao.updateStatus(c,season,key,status,actor.id()))throw new IllegalArgumentException("Không cập nhật được trạng thái.");
+                    }else throw new IllegalArgumentException("Thao tác không hợp lệ.");
+                    AuthDao.audit(c,actor.id(),"CONTENT_REGULATION_"+action.toUpperCase(java.util.Locale.ROOT),"regulations",key,req.getRemoteAddr());
+                    c.commit();
+                }catch(SQLException|RuntimeException e){c.rollback();throw e;}
             }
-        } catch (IllegalArgumentException e) {
-            req.getSession().setAttribute("regulationError", e.getMessage());
-            resp.sendRedirect(req.getContextPath() + "/manage/regulations");
-        } catch (SQLException e) {
-            getServletContext().log(
-                    "Cannot save regulation", e);
-            resp.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-        }
-    }
-
-    private void saveRegulation(
-            HttpServletRequest req,
-            HttpServletResponse resp,
-            Viewer viewer)
-            throws SQLException, IOException {
-
-        Regulation item = new Regulation();
-
-        String idValue = req.getParameter("regulationId");
-        boolean editing = idValue != null && !idValue.isBlank();
-
-        if (editing) {
-            long id = Long.parseLong(idValue);
-            Regulation old = regulationDao.findById(id);
-
-            if (old == null
-                    || !canManage(viewer, old.getSeasonId())) {
-                resp.sendError(HttpServletResponse.SC_FORBIDDEN);
-                return;
-            }
-
-            item.setRegulationId(id);
-        }
-
-        long seasonId = Long.parseLong(req.getParameter("seasonId"));
-
-        if (!canManage(viewer, seasonId)) {
-            resp.sendError(HttpServletResponse.SC_FORBIDDEN);
-            return;
-        }
-
-        item.setSeasonId(seasonId);
-        item.setTitle(req.getParameter("title"));
-        item.setContent(req.getParameter("content"));
-        item.setAttachmentUrl(req.getParameter("attachmentUrl"));
-
-        String versionValue = req.getParameter("version");
-        item.setVersion(Integer.parseInt(versionValue));
-
-        String effectiveValue = req.getParameter("effectiveAt");
-        item.setEffectiveAt(
-                effectiveValue == null || effectiveValue.isBlank()
-                        ? null
-                        : LocalDate.parse(effectiveValue));
-
-        String status = req.getParameter("status");
-        item.setStatus(status == null ? "draft" : status);
-        item.setUpdatedBy(viewer.id());
-
-        RegulationService.validate(item);
-
-        if (editing) {
-            regulationDao.update(item);
-        } else {
-            regulationDao.insert(item);
-        }
-
-        resp.sendRedirect(req.getContextPath() + "/manage/regulations");
-    }
-
-    private void updateStatus(
-            HttpServletRequest req,
-            HttpServletResponse resp,
-            Viewer viewer)
-            throws SQLException, IOException {
-
-        long id = Long.parseLong(req.getParameter("regulationId"));
-        String status = req.getParameter("status");
-
-        Regulation item = regulationDao.findById(id);
-
-        if (item == null
-                || !canManage(viewer, item.getSeasonId())) {
-            resp.sendError(HttpServletResponse.SC_FORBIDDEN);
-            return;
-        }
-
-        if (!Set.of("draft", "published", "hidden").contains(status)) {
-            throw new IllegalArgumentException("Trạng thái không hợp lệ.");
-        }
-
-        regulationDao.updateStatus(id, status);
-
-        resp.sendRedirect(req.getContextPath() + "/manage/regulations");
-    }
-
-    private boolean canManage(Viewer viewer, long seasonId) {
-        if (viewer == null) {
-            return false;
-        }
-
-        if (viewer.isSuperAdmin()) {
-            return true;
-        }
-
-        try {
-            Long competitionId =
-                    regulationDao.findCompetitionIdBySeason(seasonId);
-
-            return competitionId != null
-                    && viewer.allows(
-                            competitionId.longValue(),
-                            seasonId,
-                            REGULATION_MANAGERS);
-
-        } catch (SQLException e) {
-            getServletContext().log(
-                    "Regulation permission check failed", e);
-            return false;
-        }
+            res.setStatus(303);res.setHeader("Location",req.getContextPath()+"/manage/content/regulations?season="+season+"&saved=1");
+        }catch(SecurityException e){res.sendError(403);}
+         catch(IllegalArgumentException e){res.sendError(400,e.getMessage());}
+         catch(SQLException e){getServletContext().log("Content write SQLState="+e.getSQLState());res.sendError(409,"Không lưu được dữ liệu. Kiểm tra phiên bản trùng hoặc ràng buộc dữ liệu.");}
     }
 }
