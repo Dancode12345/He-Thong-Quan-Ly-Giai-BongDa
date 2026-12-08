@@ -182,7 +182,8 @@ public final class CompetitionAdminDao {
                         case "registration_disable" -> update(c,"UPDATE dbo.seasons SET registration_online=0 WHERE season_id=?",sid);
                         case "start" -> {
                             if(!"scheduled".equals(status)||count(c,"SELECT COUNT_BIG(*) FROM dbo.matches WHERE season_id=? AND status<>'cancelled'",sid)==0)throw new IllegalArgumentException("Cần lập ít nhất một trận trước khi bắt đầu.");
-                            if(count(c,"SELECT COUNT_BIG(*) FROM dbo.teams t JOIN dbo.seasons s ON s.season_id=t.season_id WHERE t.season_id=? AND t.status='approved' AND (SELECT COUNT(*) FROM dbo.players p WHERE p.team_id=t.team_id AND p.eligible=1)<s.players_per_side",sid)>0)throw new IllegalArgumentException("Đội đã duyệt chưa đủ cầu thủ hợp lệ.");
+                            if(count(c,"SELECT COUNT(*) FROM dbo.teams WHERE season_id=? AND status='pending'",sid)>0)throw new IllegalArgumentException("Còn đội chờ duyệt.");
+                            if(count(c,"SELECT COUNT_BIG(*) FROM dbo.teams t JOIN dbo.seasons s ON s.season_id=t.season_id WHERE t.season_id=? AND t.status='approved' AND (SELECT COUNT(*) FROM dbo.players p WHERE p.team_id=t.team_id AND p.eligible=1 AND p.jersey_number IS NOT NULL)<s.players_per_side",sid)>0)throw new IllegalArgumentException("Đội đã duyệt chưa đủ cầu thủ hợp lệ.");
                             update(c,"UPDATE dbo.seasons SET status='ongoing',registration_closed=1,registration_online=0 WHERE season_id=?",sid);
                         }
                         case "finish" -> {

@@ -24,17 +24,16 @@ public final class JdbcMatchLineupDao implements MatchLineupRepository {
         try (TeamsJdbc.Lease lease = TeamsJdbc.open(); PreparedStatement ps = lease.connection().prepareStatement(matchSql)) {
             ps.setQueryTimeout(10);
             ps.setLong(1, matchId);
+            long seasonId;Long homeTeamId,awayTeamId;String status;
             try (ResultSet rs = ps.executeQuery()) {
-                if (!rs.next()) {
-                    return Optional.empty();
-                }
-                long seasonId = rs.getLong("season_id");
+                if (!rs.next()) return Optional.empty();
+                seasonId = rs.getLong("season_id");
                 long homeVal = rs.getLong("home_team_id");
-                Long homeTeamId = rs.wasNull() ? null : homeVal;
+                homeTeamId = rs.wasNull() ? null : homeVal;
                 long awayVal = rs.getLong("away_team_id");
-                Long awayTeamId = rs.wasNull() ? null : awayVal;
-                String status = rs.getString("status");
-
+                awayTeamId = rs.wasNull() ? null : awayVal;
+                status = rs.getString("status");
+            }
                 Set<Long> referees = new HashSet<>();
                 try (PreparedStatement ops = lease.connection().prepareStatement(officialsSql)) {
                     ops.setQueryTimeout(10);
@@ -46,7 +45,6 @@ public final class JdbcMatchLineupDao implements MatchLineupRepository {
                     }
                 }
                 return Optional.of(new MatchContext(matchId, seasonId, homeTeamId, awayTeamId, status, referees));
-            }
         }
     }
 

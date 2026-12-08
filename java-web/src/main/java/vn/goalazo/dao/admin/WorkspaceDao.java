@@ -1,6 +1,9 @@
 package vn.goalazo.dao.admin;
 
 import vn.goalazo.config.Database;
+import vn.goalazo.dao.teams.*;
+import vn.goalazo.model.teams.TeamsActor;
+import vn.goalazo.service.teams.*;
 import vn.goalazo.dao.system.AuthDao;
 import vn.goalazo.security.Viewer;
 import vn.goalazo.service.competitions.RoundRobin;
@@ -54,6 +57,15 @@ public final class WorkspaceDao {
     private static Scope select(List<Scope> scopes,String raw){
         if(raw==null||raw.isBlank())return scopes.isEmpty()?null:scopes.get(0);
         long sid=id(raw);return scopes.stream().filter(s->s.id==sid).findFirst().orElseThrow(SecurityException::new);
+    }
+    private static void requireFinalRoster(Connection c,Scope s)throws SQLException{
+        require(count(c,"SELECT COUNT(*) FROM dbo.teams WHERE season_id=? AND status='approved'",s.id)>=2,"Cần ít nhất hai đội đã duyệt.");
+        require(count(c,"SELECT COUNT(*) FROM dbo.teams WHERE season_id=? AND status='pending'",s.id)==0,"Còn đội chờ duyệt.");
+        require(count(c,"""
+            SELECT COUNT(*) FROM dbo.teams t WHERE t.season_id=? AND t.status='approved'
+            AND ((SELECT COUNT(*) FROM dbo.players p WHERE p.team_id=t.team_id AND p.eligible=1 AND p.jersey_number IS NOT NULL)<?
+            OR (SELECT COUNT(*) FROM dbo.players p WHERE p.team_id=t.team_id)>?)
+            """,s.id,s.players,s.roster)==0,"Danh sách cầu thủ chưa đủ điều kiện hoặc vượt giới hạn.");
     }
     private static boolean rosterOpen(Connection c,Scope s)throws SQLException{
         return Set.of("draft","scheduled").contains(s.status)&&count(c,"SELECT COUNT_BIG(*) FROM dbo.matches WHERE season_id=?",s.id)==0;
@@ -135,13 +147,19 @@ public final class WorkspaceDao {
                 switch(kind){
                 case "roster" -> {
                     guardRoster(c,s);
+                    TeamsActor teamsActor=new TeamsActor(actor.id(),actor.isSuperAdmin()?"super_admin":"admin",s.competition,s.id);
+                    TeamService teamsService=new TeamService(new JdbcTeamDao(),new JdbcPlayerDao());
+                    PlayerService playersService=new PlayerService(new JdbcTeamDao(),new JdbcPlayerDao());
                     switch(action){
                     case "team_create" -> {
-                        key=insert(c,"INSERT dbo.teams(season_id,name,short_name,city,coach_name) OUTPUT INSERTED.team_id VALUES(?,?,?,?,?)",s.id,required(param(p,"name"),150,"Tên đội"),optional(param(p,"short"),40,"Tên viết tắt"),optional(param(p,"city"),120,"Đơn vị"),optional(param(p,"coach"),150,"HLV"));entity="teams";
+                        try{key=TeamsJdbc.join(c,()->teamsService.registerTeam(teamsActor,s.id,param(p,"name"),param(p,"short"),param(p,"city"),null,null,param(p,"coach"),null).getTeamId());}
+                        catch(IllegalStateException e){throw new IllegalArgumentException(e.getMessage());}entity="teams";
                     }
                     case "team_review" -> {
-                        key=id(param(p,"teamId"));String state=pick(param(p,"status"),Set.of("approved","rejected"),"Trạng thái không hợp lệ.");
-                        update(c,"UPDATE dbo.teams SET status=?,review_note=?,group_id=CASE WHEN ?='rejected' THEN NULL ELSE group_id END WHERE team_id=? AND season_id=?",state,optional(param(p,"note"),2000,"Ghi chú"),state,key,s.id);entity="teams";
+                        long tid=id(param(p,"teamId"));
+                        require(count(c,"SELECT COUNT(*) FROM dbo.teams WHERE team_id=? AND season_id=?",tid,s.id)==1,"Đội không thuộc giải.");
+                        try{TeamsJdbc.join(c,()->teamsService.reviewTeam(teamsActor,tid,param(p,"status"),param(p,"note")));}catch(IllegalStateException e){throw new IllegalArgumentException(e.getMessage());}
+                        key=tid;entity="teams";
                     }
                     case "group_create" -> {
                         require("groups".equals(s.format),"Chỉ thể thức vòng bảng có bảng đấu.");
@@ -156,15 +174,13 @@ public final class WorkspaceDao {
                     }
                     case "player_create" -> {
                         long tid=id(param(p,"teamId"));approved(c,s,tid);
-                        require(count(c,"SELECT COUNT_BIG(*) FROM dbo.players WHERE team_id=?",tid)<s.roster,"Đội đã đủ giới hạn cầu thủ.");
-                        String position=pick(param(p,"position"),Set.of("GK","DF","MF","FW"),"Vị trí không hợp lệ.");
-                        String birth=param(p,"birth");java.sql.Date date=null;
-                        if(birth!=null&&!birth.isBlank()){try{var d=LocalDate.parse(birth);if(d.isAfter(LocalDate.now())||d.getYear()<1900)throw new IllegalArgumentException();date=java.sql.Date.valueOf(d);}catch(RuntimeException e){throw new IllegalArgumentException("Ngày sinh không hợp lệ.");}}
-                        key=insert(c,"INSERT dbo.players(team_id,full_name,birth_date,position,jersey_number,eligible) OUTPUT INSERTED.player_id VALUES(?,?,?,?,?,?)",tid,required(param(p,"name"),150,"Tên cầu thủ"),date,position,number(param(p,"jersey"),1,99,"Số áo"),"1".equals(param(p,"eligible")));entity="players";
+                        String birth=param(p,"birth");LocalDate date;
+                        try{date=birth==null||birth.isBlank()?null:LocalDate.parse(birth);}catch(RuntimeException e){throw new IllegalArgumentException("Ngày sinh không hợp lệ.");}
+                        int jersey=number(param(p,"jersey"),1,99,"Số áo");
+                        try{key=TeamsJdbc.join(c,()->playersService.registerPlayer(teamsActor,tid,param(p,"name"),date,param(p,"position"),jersey).getPlayerId());}
+                        catch(IllegalStateException e){throw new IllegalArgumentException(e.getMessage());}entity="players";
                     }
-                    case "player_eligibility" -> {
-                        key=id(param(p,"playerId"));update(c,"UPDATE p SET eligible=? FROM dbo.players p JOIN dbo.teams t ON t.team_id=p.team_id WHERE p.player_id=? AND t.season_id=?","1".equals(param(p,"eligible")),key,s.id);entity="players";
-                    }
+                    case "player_eligibility" -> throw new IllegalArgumentException("Dùng Hồ sơ cầu thủ để thẩm định giấy tờ; không đổi trực tiếp điều kiện thi đấu.");
                     default -> throw new IllegalArgumentException("Thao tác đội/cầu thủ không hợp lệ.");
                     }
                 }
@@ -176,7 +192,7 @@ public final class WorkspaceDao {
                         require(count(c,"SELECT COUNT_BIG(*) FROM dbo.matches WHERE season_id=?",s.id)==0,"Giải đã có lịch.");
                         require(Set.of("groups","roundrobin","double_roundrobin").contains(s.format),"Vòng loại trực tiếp cần tạo cặp đấu thủ công.");
                         require(count(c,"SELECT COUNT_BIG(*) FROM dbo.teams WHERE season_id=? AND status='pending'",s.id)==0,"Còn đội chờ duyệt.");
-                        require(count(c,"SELECT COUNT_BIG(*) FROM dbo.teams t WHERE t.season_id=? AND t.status='approved' AND (SELECT COUNT(*) FROM dbo.players p WHERE p.team_id=t.team_id AND p.eligible=1)<?",s.id,s.players)==0,"Có đội chưa đủ cầu thủ hợp lệ.");
+                        requireFinalRoster(c,s);
                         var partitions=new LinkedHashMap<Long,List<Long>>();
                         for(var r:rows(c,"SELECT team_id,group_id FROM dbo.teams WHERE season_id=? AND status='approved' ORDER BY team_id",s.id)){
                             Long group=null;if("groups".equals(s.format)){require(!r.get(1).isEmpty(),"Còn đội chưa chia bảng.");group=Long.parseLong(r.get(1));}
@@ -190,6 +206,7 @@ public final class WorkspaceDao {
                     case "match_create" -> {
                         require("scheduled".equals(s.status)||"ongoing".equals(s.status),"Mở giải trước khi tạo trận.");
                         require(s.closed,"Đóng đăng ký trước khi lập lịch.");
+                        requireFinalRoster(c,s);
                         long home=id(param(p,"home")),away=id(param(p,"away"));require(home!=away,"Hai đội phải khác nhau.");approved(c,s,home);approved(c,s,away);
                         String stage=pick(param(p,"stage"),Set.of("quarterfinal","semifinal","final"),"Chỉ thêm trận loại trực tiếp thủ công.");
                         require(Set.of("groups","knockout").contains(s.format),"Thể thức không có vòng loại trực tiếp.");

@@ -99,8 +99,15 @@ public final class JdbcTeamDao implements TeamRepository {
         }
     }
 
+    private static void validateManagementJson(String value)throws SQLException{
+        if(value==null)return;
+        try(var lease=TeamsJdbc.open();var p=lease.connection().prepareStatement("SELECT ISJSON(?,OBJECT)+ISJSON(?,ARRAY)")){
+            p.setNString(1,value);p.setNString(2,value);try(var r=p.executeQuery()){if(!r.next()||r.getInt(1)!=1)throw new IllegalArgumentException("Thông tin ban huấn luyện không phải JSON hợp lệ.");}
+        }
+    }
     @Override
     public long insert(Team team) throws SQLException {
+        validateManagementJson(team.getManagementJson());
         String sql = """
             INSERT INTO dbo.[teams]
                 (season_id, group_id, coach_user_id, name, short_name, city, logo_url,
@@ -149,6 +156,7 @@ public final class JdbcTeamDao implements TeamRepository {
     @Override
     public void updateClubProfile(long teamId, String shortName, String city, String homeColor,
                                   String awayColor, String coachName, String managementJson) throws SQLException {
+        validateManagementJson(managementJson);
         String sql = """
             UPDATE dbo.[teams]
             SET short_name = ?, city = ?, home_color = ?, away_color = ?, coach_name = ?, management_json = ?
