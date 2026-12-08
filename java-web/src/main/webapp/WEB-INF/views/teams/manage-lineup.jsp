@@ -1,56 +1,11 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ include file="../header.jspf" %>
-<section class="home-hero page-hero">
-    <div class="home-field-lines"></div>
-    <div class="page-hero-copy">
-        <p class="hero-feature-kicker">ĐĂNG KÝ ĐỘI HÌNH TRẬN ĐẤU (MOD-03-04)</p>
-        <h1>Đội hình thi đấu chính thức &amp; dự bị</h1>
-        <p>Trận đấu #<c:out value="${matchId}"/> · Đội bóng #<c:out value="${teamId}"/></p>
-    </div>
-</section>
+<section class="home-hero page-hero"><div class="home-field-lines"></div><div class="page-hero-copy"><p class="hero-feature-kicker">ĐỘI HÌNH TRẬN ĐẤU</p><h1>Đăng ký và duyệt đội hình</h1></div></section>
+<c:if test="${param.saved eq '1'}"><p class="auth-success">Đã lưu dữ liệu.</p></c:if>
 
-<section class="site-surface pad">
-    <h2>Đội hình đã nộp (${lineup.size()})</h2>
-    <c:choose>
-        <c:when test="${empty lineup}">
-            <div class="ui-empty">
-                <p>Chưa có đội hình được đăng ký cho trận đấu này.</p>
-            </div>
-        </c:when>
-        <c:otherwise>
-            <div class="table-scroll">
-                <table>
-                    <thead>
-                        <tr>
-                            <th scope="col">Số áo</th>
-                            <th scope="col">Cầu thủ</th>
-                            <th scope="col">Vị trí</th>
-                            <th scope="col">Vai trò</th>
-                            <th scope="col">Đội trưởng</th>
-                            <th scope="col">Trạng thái</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <c:forEach items="${lineup}" var="e">
-                            <tr>
-                                <td><c:out value="${e.jerseyNumber}"/></td>
-                                <td><c:out value="${e.playerName}"/></td>
-                                <td><c:out value="${e.position}"/></td>
-                                <td><c:out value="${e.selectionType eq 'starter' ? 'Đá chính' : 'Dự bị'}"/></td>
-                                <td><c:out value="${e.captain ? 'C' : '—'}"/></td>
-                                <td><span class="status-tag"><c:out value="${empty e.approvedAt ? 'Chờ duyệt' : 'Đã duyệt'}"/></span></td>
-                            </tr>
-                        </c:forEach>
-                    </tbody>
-                </table>
-            </div>
-            <form method="post" action="<c:url value='/manage/teams/lineups'/>">
-                <input type="hidden" name="action" value="approve_lineup">
-                <input type="hidden" name="matchId" value="<c:out value='${matchId}'/>">
-                <input type="hidden" name="teamId" value="<c:out value='${teamId}'/>">
-                <button class="site-button site-button-primary" type="submit">Phê duyệt đội hình</button>
-            </form>
-        </c:otherwise>
-    </c:choose>
-</section>
+<section class="site-surface pad"><h2><c:out value="${team.name}"/> · Trận #<c:out value="${matchId}"/></h2><p><a href="<c:url value='/manage/teams'><c:param name='season' value='${seasonId}'/></c:url>">← Quay lại danh sách trận</a></p><h3>Đội hình đã nộp</h3>
+<c:if test="${empty lineup}"><p>Chưa nộp đội hình.</p></c:if><c:forEach items="${lineup}" var="e"><p>#<c:out value="${e.jerseyNumber}"/> <c:out value="${e.playerName}"/> · <c:out value="${e.selectionType}"/> · <c:out value="${e.captain ? 'Đội trưởng' : ''}"/> · <c:out value="${empty e.approvedAt ? 'Chờ duyệt' : 'Đã duyệt'}"/></p></c:forEach>
+<c:if test="${mayApprove}"><form class="reference-fields workspace-editor" method="post" action="<c:url value='/manage/teams/lineups'/>"><input type="hidden" name="csrf" value="<c:out value='${csrf}'/>"><input type="hidden" name="action" value="approve_lineup"><input type="hidden" name="matchId" value="<c:out value='${matchId}'/>"><input type="hidden" name="teamId" value="<c:out value='${teamId}'/>"><button class="site-button site-button-primary" type="submit">Phê duyệt đội hình</button></form></c:if>
+<c:if test="${maySubmit}"><h3>Chọn đúng <c:out value="${playersPerSide}"/> cầu thủ đá chính, ít nhất một thủ môn và một đội trưởng</h3>
+<form class="reference-fields workspace-editor" method="post" action="<c:url value='/manage/teams/lineups'/>"><input type="hidden" name="csrf" value="<c:out value='${csrf}'/>"><input type="hidden" name="action" value="submit_lineup"><input type="hidden" name="matchId" value="<c:out value='${matchId}'/>"><input type="hidden" name="teamId" value="<c:out value='${teamId}'/>"><c:forEach items="${roster}" var="p"><div><strong>#<c:out value="${p.jerseyNumber}"/> <c:out value="${p.fullName}"/> (<c:out value="${p.position}"/>)</strong><select name="selection_${p.playerId}" aria-label="Vai trò cầu thủ"><option value="none">Không chọn</option><option value="starter" <c:if test="${lineupByPlayer[p.playerId].selectionType eq 'starter'}">selected</c:if>>Đá chính</option><option value="substitute" <c:if test="${lineupByPlayer[p.playerId].selectionType eq 'substitute'}">selected</c:if>>Dự bị</option></select><label><input type="radio" name="captainPlayerId" value="${p.playerId}" <c:if test="${lineupByPlayer[p.playerId].captain}">checked</c:if> required> Đội trưởng</label></div></c:forEach><button class="site-button site-button-primary" type="submit">Nộp đội hình</button></form></c:if></section>
 <%@ include file="../footer.jspf" %>

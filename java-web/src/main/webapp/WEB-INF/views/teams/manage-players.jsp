@@ -1,87 +1,14 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ include file="../header.jspf" %>
-<section class="home-hero page-hero">
-    <div class="home-field-lines"></div>
-    <div class="page-hero-copy">
-        <p class="hero-feature-kicker">QUẢN LÝ CẦU THỦ &amp; HỒ SƠ (MOD-03-01..03)</p>
-        <h1>Danh sách cầu thủ, số áo &amp; giấy tờ</h1>
-        <p>Đội bóng #<c:out value="${teamId}"/></p>
-    </div>
-</section>
+<section class="home-hero page-hero"><div class="home-field-lines"></div><div class="page-hero-copy"><p class="hero-feature-kicker">HỒ SƠ CẦU THỦ</p><h1>Cầu thủ, số áo và giấy tờ</h1></div></section>
+<c:if test="${param.saved eq '1'}"><p class="auth-success">Đã lưu dữ liệu.</p></c:if>
 
-<section class="site-surface pad">
-    <h2>Đăng ký cầu thủ mới (MOD-03-01)</h2>
-    <form method="post" action="<c:url value='/manage/teams/players'/>" class="filter-grid">
-        <input type="hidden" name="action" value="register_player">
-        <input type="hidden" name="teamId" value="<c:out value='${teamId}'/>">
-        <label>Họ và tên<input class="site-select" type="text" name="fullName" maxlength="150" required></label>
-        <label>Ngày sinh<input class="site-select" type="date" name="birthDate"></label>
-        <label>Vị trí
-            <select class="site-select" name="position" required>
-                <option value="GK">GK - Thủ môn</option>
-                <option value="DF">DF - Hậu vệ</option>
-                <option value="MF">MF - Tiền vệ</option>
-                <option value="FW">FW - Tiền đạo</option>
-            </select>
-        </label>
-        <label>Số áo (1–99)<input class="site-select" type="number" name="jerseyNumber" min="1" max="99"></label>
-        <button class="site-button site-button-primary" type="submit">Thêm cầu thủ</button>
-    </form>
-</section>
-
-<section class="site-surface pad">
-    <h2>Danh sách cầu thủ, số áo &amp; thẩm định giấy tờ (MOD-03-02, MOD-03-03)</h2>
-    <div class="table-scroll">
-        <table>
-            <thead>
-                <tr>
-                    <th scope="col">Số áo</th>
-                    <th scope="col">Họ tên</th>
-                    <th scope="col">Vị trí</th>
-                    <th scope="col">Đủ điều kiện</th>
-                    <th scope="col">Đổi số áo</th>
-                    <th scope="col">Giấy tờ (CCCD / Y tế / Bảo hiểm)</th>
-                </tr>
-            </thead>
-            <tbody>
-                <c:forEach items="${players}" var="p">
-                    <tr>
-                        <td><c:out value="${empty p.jerseyNumber ? '—' : p.jerseyNumber}"/></td>
-                        <td><c:out value="${p.fullName}"/></td>
-                        <td><c:out value="${p.position}"/></td>
-                        <td><span class="status-tag"><c:out value="${p.eligible ? 'Đủ điều kiện' : 'Chưa đủ'}"/></span></td>
-                        <td>
-                            <form method="post" action="<c:url value='/manage/teams/players'/>">
-                                <input type="hidden" name="action" value="assign_jersey">
-                                <input type="hidden" name="teamId" value="<c:out value='${teamId}'/>">
-                                <input type="hidden" name="playerId" value="<c:out value='${p.playerId}'/>">
-                                <input class="site-select" type="number" name="jerseyNumber" min="1" max="99" value="<c:out value='${p.jerseyNumber}'/>" required>
-                                <button class="site-button site-button-secondary" type="submit">Lưu</button>
-                            </form>
-                        </td>
-                        <td>
-                            <c:forEach items="${docsByPlayer[p.playerId]}" var="d">
-                                <div>
-                                    <strong><c:out value="${d.docType}"/></strong>:
-                                    <span class="status-tag"><c:out value="${d.verifyStatus}"/></span>
-                                    <form method="post" action="<c:url value='/manage/teams/players'/>">
-                                        <input type="hidden" name="action" value="verify_document">
-                                        <input type="hidden" name="teamId" value="<c:out value='${teamId}'/>">
-                                        <input type="hidden" name="documentId" value="<c:out value='${d.documentId}'/>">
-                                        <select class="site-select" name="verifyStatus">
-                                            <option value="approved">Duyệt</option>
-                                            <option value="rejected">Từ chối</option>
-                                            <option value="pending">Chờ duyệt</option>
-                                        </select>
-                                        <button class="site-button site-button-secondary" type="submit">Thẩm định</button>
-                                    </form>
-                                </div>
-                            </c:forEach>
-                        </td>
-                    </tr>
-                </c:forEach>
-            </tbody>
-        </table>
-    </div>
-</section>
+<section class="site-surface pad"><h2><c:out value="${team.name}"/></h2><p><a href="<c:url value='/manage/teams'><c:param name='season' value='${seasonId}'/></c:url>">← Quay lại quản lý đội bóng</a></p>
+<c:if test="${rosterEditable}"><details open><summary>Đăng ký cầu thủ</summary><form class="reference-fields workspace-editor" method="post" action="<c:url value='/manage/teams/players'/>"><input type="hidden" name="csrf" value="<c:out value='${csrf}'/>"><input type="hidden" name="action" value="register_player"><input type="hidden" name="teamId" value="<c:out value='${teamId}'/>"><label>Họ tên<input name="fullName" maxlength="150" required></label><label>Ngày sinh<input name="birthDate" type="date"></label><label>Vị trí<select name="position" required><option value="GK">GK</option><option value="DF">DF</option><option value="MF">MF</option><option value="FW">FW</option></select></label><label>Số áo<input type="number" name="jerseyNumber" min="1" max="99"></label><button class="site-button site-button-primary" type="submit">Thêm cầu thủ</button></form></details>
+<details><summary>Hoán đổi số áo</summary><form class="reference-fields workspace-editor" method="post" action="<c:url value='/manage/teams/players'/>"><input type="hidden" name="csrf" value="<c:out value='${csrf}'/>"><input type="hidden" name="action" value="swap_jersey"><input type="hidden" name="teamId" value="<c:out value='${teamId}'/>"><label>Cầu thủ 1<select name="playerAId" required><c:forEach items="${players}" var="p"><option value="${p.playerId}"><c:out value="${p.fullName}"/> (#<c:out value="${p.jerseyNumber}"/>)</option></c:forEach></select></label><label>Cầu thủ 2<select name="playerBId" required><c:forEach items="${players}" var="p"><option value="${p.playerId}"><c:out value="${p.fullName}"/> (#<c:out value="${p.jerseyNumber}"/>)</option></c:forEach></select></label><button class="site-button site-button-primary" type="submit">Đổi số áo</button></form></details></c:if></section>
+<section class="site-surface pad"><h2>Danh sách cầu thủ</h2><p>Chỉ hồ sơ mới nhất của cả ba loại giấy tờ đã được duyệt mới đủ điều kiện. Mã lưu trữ riêng tư chỉ là tham chiếu, không tải giấy tờ cá nhân lên website/GitHub.</p>
+<c:forEach items="${players}" var="p"><article class="site-surface pad"><h3>#<c:out value="${p.jerseyNumber}"/> · <c:out value="${p.fullName}"/></h3><p><c:out value="${p.position}"/> · <c:out value="${p.eligible ? 'Đủ điều kiện' : 'Chờ thẩm định'}"/></p>
+<c:if test="${rosterEditable}"><details><summary>Sửa hồ sơ</summary><form class="reference-fields workspace-editor" method="post" action="<c:url value='/manage/teams/players'/>"><input type="hidden" name="csrf" value="<c:out value='${csrf}'/>"><input type="hidden" name="action" value="update_player"><input type="hidden" name="teamId" value="<c:out value='${teamId}'/>"><input type="hidden" name="playerId" value="<c:out value='${p.playerId}'/>"><label>Họ tên<input name="fullName" maxlength="150" required value="<c:out value='${p.fullName}'/>"></label><label>Ngày sinh<input name="birthDate" type="date" value="<c:out value='${p.birthDate}'/>"></label><label>Vị trí<select name="position" required><option value="GK" <c:if test="${p.position eq 'GK'}">selected</c:if>>GK</option><option value="DF" <c:if test="${p.position eq 'DF'}">selected</c:if>>DF</option><option value="MF" <c:if test="${p.position eq 'MF'}">selected</c:if>>MF</option><option value="FW" <c:if test="${p.position eq 'FW'}">selected</c:if>>FW</option></select></label><label>Số áo<input type="number" name="jerseyNumber" min="1" max="99" value="<c:out value='${p.jerseyNumber}'/>"></label><button class="site-button site-button-primary" type="submit">Lưu</button></form><form class="reference-fields workspace-editor" method="post" action="<c:url value='/manage/teams/players'/>"><input type="hidden" name="csrf" value="<c:out value='${csrf}'/>"><input type="hidden" name="action" value="delete_player"><input type="hidden" name="teamId" value="<c:out value='${teamId}'/>"><input type="hidden" name="playerId" value="<c:out value='${p.playerId}'/>"><button class="site-button site-button-primary" type="submit">Xóa cầu thủ (nếu chưa có dữ liệu liên quan)</button></form></details>
+<details><summary>Nộp tham chiếu giấy tờ</summary><form class="reference-fields workspace-editor" method="post" action="<c:url value='/manage/teams/players'/>"><input type="hidden" name="csrf" value="<c:out value='${csrf}'/>"><input type="hidden" name="action" value="submit_document"><input type="hidden" name="teamId" value="<c:out value='${teamId}'/>"><input type="hidden" name="playerId" value="<c:out value='${p.playerId}'/>"><label>Loại giấy tờ<select name="docType"><option value="identity">Giấy tờ định danh</option><option value="medical">Y tế</option><option value="insurance">Bảo hiểm</option></select></label><label>Mã lưu trữ riêng tư<input name="privateFileKey" placeholder="private/..." maxlength="500" required></label><button class="site-button site-button-primary" type="submit">Nộp hồ sơ</button></form></details></c:if>
+<c:forEach items="${docsByPlayer[p.playerId]}" var="d"><p><c:out value="${d.docType}"/> · <c:out value="${d.verifyStatus}"/> · Hồ sơ #<c:out value="${d.documentId}"/></p><c:if test="${organizer and rosterEditable}"><form class="reference-fields workspace-editor" method="post" action="<c:url value='/manage/teams/players'/>"><input type="hidden" name="csrf" value="<c:out value='${csrf}'/>"><input type="hidden" name="action" value="verify_document"><input type="hidden" name="teamId" value="<c:out value='${teamId}'/>"><input type="hidden" name="documentId" value="<c:out value='${d.documentId}'/>"><label>Thẩm định<select name="verifyStatus"><option value="approved">Duyệt</option><option value="rejected">Từ chối</option><option value="pending">Chờ duyệt</option></select></label><button class="site-button site-button-primary" type="submit">Lưu thẩm định</button></form></c:if></c:forEach></article></c:forEach></section>
 <%@ include file="../footer.jspf" %>

@@ -1,77 +1,18 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ include file="../header.jspf" %>
-<section class="home-hero page-hero">
-    <div class="home-field-lines"></div>
-    <div class="page-hero-copy">
-        <p class="hero-feature-kicker">QUẢN TRỊ ĐỘI BÓNG (MOD-02-01..04)</p>
-        <h1>Quản lý hồ sơ &amp; đăng ký đội bóng</h1>
-        <p>Mùa giải #<c:out value="${selectedSeason}"/></p>
-    </div>
-</section>
+<section class="home-hero page-hero"><div class="home-field-lines"></div><div class="page-hero-copy"><p class="hero-feature-kicker">ĐỘI BÓNG &amp; ĐỘI HÌNH</p><h1>Quản lý hồ sơ đội bóng</h1></div></section>
+<c:if test="${param.saved eq '1'}"><p class="auth-success">Đã lưu dữ liệu.</p></c:if>
 
 <section class="site-surface pad">
-    <h2>Đăng ký đội bóng mới (MOD-02-01)</h2>
-    <form method="post" action="<c:url value='/manage/teams'/>" class="filter-grid">
-        <input type="hidden" name="action" value="register">
-        <input type="hidden" name="seasonId" value="<c:out value='${selectedSeason}'/>">
-        <label>Tên đội bóng<input class="site-select" type="text" name="name" maxlength="150" required></label>
-        <label>Mã viết tắt<input class="site-select" type="text" name="shortName" maxlength="40"></label>
-        <label>Địa phương<input class="site-select" type="text" name="city" maxlength="120"></label>
-        <label>Màu áo sân nhà<input class="site-select" type="text" name="homeColor" maxlength="50"></label>
-        <label>Màu áo sân khách<input class="site-select" type="text" name="awayColor" maxlength="50"></label>
-        <label>HLV trưởng<input class="site-select" type="text" name="coachName" maxlength="150"></label>
-        <button class="site-button site-button-primary" type="submit">Gửi đăng ký</button>
-    </form>
+<form method="get" action="<c:url value='/manage/teams'/>"><label>Mùa giải<select class="site-select" name="season"><c:forEach items="${availableSeasons}" var="s"><option value="${s.id}" <c:if test="${s.id eq selectedSeason}">selected</c:if>><c:out value="${s.label}"/></option></c:forEach></select></label><button class="site-button site-button-secondary">Xem</button></form>
+<c:if test="${organizer and not empty selectedSeason}"><p><a href="<c:url value='/manage/roster'><c:param name='season' value='${selectedSeason}'/></c:url>">Quản lý bảng đấu và danh sách tổng hợp</a></p></c:if>
+<c:if test="${canRegister}"><details open><summary>Đăng ký đội bóng mới</summary><form class="reference-fields workspace-editor" method="post" action="<c:url value='/manage/teams'/>"><input type="hidden" name="csrf" value="<c:out value='${csrf}'/>"><input type="hidden" name="action" value="register"><input type="hidden" name="seasonId" value="<c:out value='${selectedSeason}'/>"><label>Tên đội<input name="name" maxlength="150" required></label><label>Tên viết tắt<input name="shortName" maxlength="40"></label><label>Địa phương<input name="city" maxlength="120"></label><label>Áo sân nhà<input name="homeColor" maxlength="50"></label><label>Áo sân khách<input name="awayColor" maxlength="50"></label><label>HLV trưởng<input name="coachName" maxlength="150"></label><label>Ban huấn luyện (JSON, không nhập thông tin nhạy cảm)<textarea name="managementJson" maxlength="4000"></textarea></label><button class="site-button site-button-primary" type="submit">Gửi đăng ký</button></form></details></c:if>
+<c:if test="${organizer and rosterEditable}"><p>Chốt danh sách chỉ khi không còn đội chờ duyệt và mỗi đội đủ cầu thủ hợp lệ.</p><form class="reference-fields workspace-editor" method="post" action="<c:url value='/manage/teams'/>"><input type="hidden" name="csrf" value="<c:out value='${csrf}'/>"><input type="hidden" name="action" value="close_registration"><input type="hidden" name="seasonId" value="<c:out value='${selectedSeason}'/>"><button class="site-button site-button-primary" type="submit">Chốt danh sách chính thức</button></form><c:if test="${seasonInfo.registrationClosed}"><form class="reference-fields workspace-editor" method="post" action="<c:url value='/manage/teams'/>"><input type="hidden" name="csrf" value="<c:out value='${csrf}'/>"><input type="hidden" name="action" value="reopen_registration"><input type="hidden" name="seasonId" value="<c:out value='${selectedSeason}'/>"><button class="site-button site-button-primary" type="submit">Mở lại đăng ký</button></form></c:if></c:if>
 </section>
-
-<section class="site-surface pad">
-    <h2>Danh sách đội bóng trong mùa giải (MOD-02-02..04)</h2>
-    <form method="post" action="<c:url value='/manage/teams'/>">
-        <input type="hidden" name="action" value="close_registration">
-        <input type="hidden" name="seasonId" value="<c:out value='${selectedSeason}'/>">
-        <button class="site-button site-button-secondary" type="submit">Chốt đăng ký mùa giải</button>
-    </form>
-    <div class="table-scroll">
-        <table>
-            <thead>
-                <tr>
-                    <th scope="col">Đội bóng</th>
-                    <th scope="col">Mã</th>
-                    <th scope="col">Địa phương</th>
-                    <th scope="col">HLV</th>
-                    <th scope="col">Trạng thái</th>
-                    <th scope="col">Ghi chú duyệt</th>
-                    <th scope="col">Thao tác</th>
-                </tr>
-            </thead>
-            <tbody>
-                <c:forEach items="${teams}" var="t">
-                    <tr>
-                        <td><c:out value="${t.name}"/></td>
-                        <td><c:out value="${empty t.shortName ? '—' : t.shortName}"/></td>
-                        <td><c:out value="${empty t.city ? '—' : t.city}"/></td>
-                        <td><c:out value="${empty t.coachName ? '—' : t.coachName}"/></td>
-                        <td><span class="status-tag"><c:out value="${t.status}"/></span></td>
-                        <td><c:out value="${empty t.reviewNote ? '—' : t.reviewNote}"/></td>
-                        <td>
-                            <a href="<c:url value='/manage/teams/players'><c:param name='teamId' value='${t.teamId}'/></c:url>">Cầu thủ</a>
-                            <form method="post" action="<c:url value='/manage/teams'/>">
-                                <input type="hidden" name="action" value="review">
-                                <input type="hidden" name="seasonId" value="<c:out value='${selectedSeason}'/>">
-                                <input type="hidden" name="teamId" value="<c:out value='${t.teamId}'/>">
-                                <select class="site-select" name="status">
-                                    <option value="approved">Duyệt</option>
-                                    <option value="pending">Yêu cầu bổ sung</option>
-                                    <option value="rejected">Từ chối</option>
-                                </select>
-                                <input class="site-select" type="text" name="reviewNote" placeholder="Ghi chú duyệt...">
-                                <button class="site-button site-button-secondary" type="submit">Cập nhật</button>
-                            </form>
-                        </td>
-                    </tr>
-                </c:forEach>
-            </tbody>
-        </table>
-    </div>
-</section>
+<section class="site-surface pad"><h2>Danh sách đội bóng</h2><c:if test="${empty teams}"><p>Chưa có đội thuộc phạm vi quản lý.</p></c:if>
+<c:forEach items="${teams}" var="t"><article class="site-surface pad"><h3><c:out value="${t.name}"/></h3><p>Trạng thái: <c:out value="${t.status}"/> · HLV: <c:out value="${t.coachName}"/> · Ghi chú: <c:out value="${t.reviewNote}"/></p><a class="site-button site-button-secondary" href="<c:url value='/manage/teams/players'><c:param name='teamId' value='${t.teamId}'/></c:url>">Quản lý cầu thủ &amp; hồ sơ</a>
+<c:if test="${rosterEditable}"><details><summary>Cập nhật hồ sơ CLB, trang phục, ban huấn luyện</summary><form class="reference-fields workspace-editor" method="post" action="<c:url value='/manage/teams'/>"><input type="hidden" name="csrf" value="<c:out value='${csrf}'/>"><input type="hidden" name="action" value="update_profile"><input type="hidden" name="seasonId" value="<c:out value='${selectedSeason}'/>"><input type="hidden" name="teamId" value="<c:out value='${t.teamId}'/>"><label>Tên viết tắt<input name="shortName" maxlength="40" value="<c:out value='${t.shortName}'/>"></label><label>Địa phương<input name="city" maxlength="120" value="<c:out value='${t.city}'/>"></label><label>Áo sân nhà<input name="homeColor" maxlength="50" value="<c:out value='${t.homeColor}'/>"></label><label>Áo sân khách<input name="awayColor" maxlength="50" value="<c:out value='${t.awayColor}'/>"></label><label>HLV trưởng<input name="coachName" maxlength="150" value="<c:out value='${t.coachName}'/>"></label><label>Ban huấn luyện (JSON, không nhập thông tin nhạy cảm)<textarea name="managementJson" maxlength="4000"><c:out value="${t.managementJson}"/></textarea></label><button class="site-button site-button-primary" type="submit">Lưu hồ sơ</button></form></details>
+<c:if test="${organizer}"><details><summary>Duyệt / yêu cầu bổ sung hồ sơ</summary><form class="reference-fields workspace-editor" method="post" action="<c:url value='/manage/teams'/>"><input type="hidden" name="csrf" value="<c:out value='${csrf}'/>"><input type="hidden" name="action" value="review"><input type="hidden" name="seasonId" value="<c:out value='${selectedSeason}'/>"><input type="hidden" name="teamId" value="<c:out value='${t.teamId}'/>"><label>Trạng thái<select name="status"><option value="approved">Duyệt</option><option value="pending">Yêu cầu bổ sung</option><option value="rejected">Từ chối</option></select></label><label>Ghi chú<textarea name="reviewNote" maxlength="2000"><c:out value="${t.reviewNote}"/></textarea></label><button class="site-button site-button-primary" type="submit">Cập nhật</button></form></details>
+<details><summary>Gán tài khoản HLV</summary><form class="reference-fields workspace-editor" method="post" action="<c:url value='/manage/teams'/>"><input type="hidden" name="csrf" value="<c:out value='${csrf}'/>"><input type="hidden" name="action" value="assign_coach"><input type="hidden" name="seasonId" value="<c:out value='${selectedSeason}'/>"><input type="hidden" name="teamId" value="<c:out value='${t.teamId}'/>"><label>HLV<select name="coachId" required><option value="">Chọn HLV đã có quyền</option><c:forEach items="${coaches}" var="c"><option value="${c.user_id}" <c:if test="${c.user_id eq t.coachUserId}">selected</c:if>><c:out value="${c.full_name}"/> (<c:out value="${c.username}"/>)</option></c:forEach></select></label><button class="site-button site-button-primary" type="submit">Gán HLV</button></form></details></c:if></c:if></article></c:forEach></section>
+<section class="site-surface pad"><h2>Đăng ký / duyệt đội hình trận đấu</h2><c:if test="${empty matchLinks}"><p>Chưa có trận thuộc phạm vi quản lý.</p></c:if><c:forEach items="${matchLinks}" var="m"><p><a href="<c:url value='/manage/teams/lineups'><c:param name='matchId' value='${m.match_id}'/><c:param name='teamId' value='${m.team_id}'/></c:url>"><c:out value="${m.home_name}"/> – <c:out value="${m.away_name}"/>: <c:out value="${m.team_name}"/></a> · <c:out value="${m.status}"/></p></c:forEach></section>
 <%@ include file="../footer.jspf" %>
