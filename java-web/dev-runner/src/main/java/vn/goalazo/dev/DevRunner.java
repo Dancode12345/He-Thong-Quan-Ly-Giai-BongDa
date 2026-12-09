@@ -113,7 +113,7 @@ public final class DevRunner {
             if (!"QL_GIAIBONGDA_KHANHHOA".equalsIgnoreCase(catalog)) {
                 throw new SQLException("Select QL_GIAIBONGDA_KHANHHOA in databaseName.");
             }
-            for (String name : List.of("01_schema.sql","02_seed_demo.sql","06_competition_profile.sql")) {
+            for (String name : List.of("01_schema.sql","02_seed_demo.sql","06_competition_profile.sql","07_results_review.sql")) {
                 String sql = Files.readString(project.resolve("sql").resolve(name), StandardCharsets.UTF_8);
                 // GO is a client batch separator; keep local variables and transactions together.
                 for (String batch : sql.split("(?im)^\\h*GO\\h*(?:--[^\\r\\n]*)?\\r?$")) {

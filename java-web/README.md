@@ -17,7 +17,7 @@ Trang chủ mở được khi chưa cấu hình SQL Server; health và các tran
 Mỗi người dùng một SQL Server phát triển riêng, cùng tên database QL_GIAIBONGDA_KHANHHOA. Developer Edition chỉ dùng phát triển/kiểm thử. Kết nối SSMS bằng Windows Authentication. Kiểm tra TCP/IP trong SQL Server Configuration Manager; cổng JDBC phải là cổng T-SQL thông thường (không phải DAC 1434). Không mở cổng public Internet. Nếu cần, bật TCP/IP và khởi động lại đúng instance; dùng địa chỉ loopback cho kết nối cục bộ.
 
 1. Mở java-web/sql/00_create_database.sql trong SSMS, Execute. Tạo QL_GIAIBONGDA_KHANHHOA nếu chưa có.
-2. Chọn đúng database QL_GIAIBONGDA_KHANHHOA trong dropdown. Mở và chạy 01_schema.sql, 02_seed_demo.sql, 03_verify.sql lần lượt. 21 bảng, 10 đội, 1 trận demo. Không chạy trên database khác.
+2. Chọn đúng database QL_GIAIBONGDA_KHANHHOA trong dropdown. Mở và chạy 01_schema.sql, 02_seed_demo.sql, 06_competition_profile.sql, 07_results_review.sql, 03_verify.sql lần lượt. 23 bảng, 10 đội, 1 trận demo khi khởi tạo mới. Không chạy trên database khác.
 3. Dùng chế độ mixed mode và tạo login riêng (thay mật khẩu mẫu bằng mật khẩu mạnh của bạn, không lưu vào Git). Chỉ chạy CREATE LOGIN/USER nếu chưa tồn tại:
 ~~~sql
 USE master;
@@ -47,7 +47,7 @@ FOOTBALL_DB_USER=football_app
 FOOTBALL_DB_PASSWORD=
 ~~~
 trustServerCertificate=true chỉ dành cho local dev. Với server từ xa dùng false và chứng chỉ tin cậy. Biến môi trường FOOTBALL_DB_* ưu tiên hơn file. Không commit mật khẩu hay gửi lên chat. Java properties: escape backslash thành hai backslash.
-Lựa chọn khác: sau khi tạo database trống, .\setup-db.cmd chạy 01 và 02 bằng JDBC; cần quyền DDL/ghi trên DB phát triển, sau đó đổi về login ít quyền. Không cần setup-db.cmd nếu đã chạy schema/seed bằng SSMS.
+Lựa chọn khác: sau khi tạo database trống, .\setup-db.cmd chạy 01, 02, 06 và 07 bằng JDBC; cần quyền DDL/ghi trên DB phát triển, sau đó đổi về login ít quyền. Không cần setup-db.cmd nếu đã chạy đủ schema/seed/migration bằng SSMS. Với DB đã có dữ liệu từ trước, sao lưu rồi chạy riêng 07_results_review.sql bằng tài khoản có quyền DDL (không reset dữ liệu).
 Dừng website cũ rồi .\run.cmd. WAR target/football.war vẫn deploy được trên Tomcat 10.1 độc lập với các biến môi trường.
 
 ## 4. Kiểm thử nền tảng
@@ -65,7 +65,7 @@ Dừng website cũ rồi .\run.cmd. WAR target/football.war vẫn deploy đượ
 - POST vào route chưa tích hợp — HTTP 405. Các form đăng nhập, đăng xuất, đổi mật khẩu và quản trị tài khoản được kiểm tra CSRF; các thao tác quản trị yêu cầu quyền phù hợp.
 - /football/WEB-INF/views/list.jsp — không được mở trực tiếp.
 
-Maven kiểm thử chọn mùa giải; health kiểm tra sự hiện diện của 21 bảng, không thay thế kiểm thử toàn bộ ràng buộc/36 module. Cần xác nhận build WAR và smoke test trên Tomcat/SQL Server thực tế trước khi nhóm nghiệm thu nền tảng. Khi DB chưa kết nối, các trang dữ liệu trả HTTP 503 và thông báo rõ ràng.
+Maven kiểm thử chọn mùa giải; health kiểm tra sự hiện diện của 23 bảng và các cột nâng cấp kết quả, không thay thế kiểm thử toàn bộ ràng buộc/36 module. Cần xác nhận build WAR và smoke test trên Tomcat/SQL Server thực tế trước khi nhóm nghiệm thu nền tảng. Khi DB chưa kết nối, các trang dữ liệu trả HTTP 503 và thông báo rõ ràng.
 
 ## 5. Cấu trúc MVC
 

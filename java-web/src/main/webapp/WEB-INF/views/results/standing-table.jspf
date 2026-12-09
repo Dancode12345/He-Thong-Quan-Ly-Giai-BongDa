@@ -1,0 +1,4 @@
+<h2>Bảng xếp hạng</h2><p>Chỉ tính kết quả chính thức của vòng bảng hoặc vòng tròn. Đồng hạng nếu chưa đủ tiêu chí phân hạng.</p>
+<div class="table-scroll"><table class="data-table"><thead><tr><th>Bảng</th><th>Hạng</th><th>Đội bóng</th><th>Trận</th><th>T</th><th>H</th><th>B</th><th>BT</th><th>BB</th><th>HS</th><th>Điểm</th></tr></thead><tbody>
+<c:forEach items="${standingRows}" var="r"><tr><td><c:out value="${r.group}"/></td><td><c:out value="${r.rank}"/></td><td><c:out value="${r.team}"/></td><td><c:out value="${r.played}"/></td><td><c:out value="${r.win}"/></td><td><c:out value="${r.draw}"/></td><td><c:out value="${r.loss}"/></td><td><c:out value="${r.gf}"/></td><td><c:out value="${r.ga}"/></td><td><c:out value="${r.gd}"/></td><td><strong><c:out value="${r.points}"/></strong></td></tr></c:forEach>
+<c:if test="${empty standingRows}"><tr><td colspan="11">Chưa có bảng xếp hạng vòng bảng.</td></tr></c:if></tbody></table></div>

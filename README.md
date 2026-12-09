@@ -63,7 +63,7 @@ Không force push hoặc reset mất công việc của thành viên.
 Mỗi thành viên dùng database phát triển riêng trên máy cá nhân.
 
 1. Khởi động SQL Server, bật TCP/IP cho instance sử dụng, kiểm tra cổng TCP và chế độ mixed authentication.
-2. Dùng SSMS chạy các script theo thứ tự: [00_create_database.sql](java-web/sql/00_create_database.sql), [01_schema.sql](java-web/sql/01_schema.sql), [02_seed_demo.sql](java-web/sql/02_seed_demo.sql), [03_verify.sql](java-web/sql/03_verify.sql). Chọn đúng database QL_GIAIBONGDA_KHANHHOA.
+2. Dùng SSMS chạy các script theo thứ tự: [00_create_database.sql](java-web/sql/00_create_database.sql), [01_schema.sql](java-web/sql/01_schema.sql), [02_seed_demo.sql](java-web/sql/02_seed_demo.sql), [03_verify.sql](java-web/sql/03_verify.sql). Chọn đúng database QL_GIAIBONGDA_KHANHHOA. Áp dụng tiếp 04_audit_append_only.sql (bảo vệ nhật ký), 06_competition_profile.sql và 07_results_review.sql trước khi kiểm tra phiên bản hiện tại; 05_reference_demo14.sql là dữ liệu minh họa tùy chọn. Chạy bằng tài khoản quản trị CSDL khi cần thay đổi schema.
 3. Tạo login và user riêng cho website theo [hướng dẫn SQL Server chi tiết](java-web/README.md). Không sử dụng sa cho ứng dụng.
 4. Tạo cấu hình cục bộ nếu chưa có:
 
@@ -94,7 +94,7 @@ Chạy lại lệnh duy nhất:
 Mở đường dẫn Health được in ở Terminal. Kết quả mong đợi:
 
 ~~~json
-{"status":"ok","database":true,"tables":21,"expectedTables":21}
+{"status":"ok","database":true,"tables":23,"expectedTables":23,"competitionProfile":true,"resultReview":true}
 ~~~
 
 Database mới có dữ liệu demo 10 đội và 1 trận đấu (2–1). Nếu health trả 503, kiểm tra dịch vụ SQL Server, cổng TCP, login và cấu hình. Không cần mở SSMS thường xuyên khi website đang chạy.
@@ -115,10 +115,10 @@ Mỗi thành viên commit công việc thực tế trên nhánh riêng, tạo Pu
 
 ## 8. Trạng thái và tài liệu
 
-Nền tảng Java MVC, cơ sở dữ liệu, giao diện dùng chung, UTF-8 và lệnh chạy một bước đã được thiết lập. Các trang công khai đọc dữ liệu SQL Server. Nhánh kiểm thử Duy Đan bổ sung đăng nhập, đổi mật khẩu, dashboard và tài khoản. Xem [hướng dẫn tạo quản trị viên](java-web/docs/DUYDAN_AUTH.md). Các module nghiệp vụ còn lại vẫn cần tiếp tục hoàn thiện. Bảng xếp hạng là tạm tính; dữ liệu demo không phải kết quả chính thức.
+Các nhóm nghiệp vụ đã được tích hợp vào develop-java-mvc; 36 module là phạm vi đặc tả, không đồng nghĩa mọi tiêu chí đều đã nghiệm thu. Bản V3 có HikariCP, gộp truy vấn, cache công khai 10 giây và cấu hình Tomcat gọn. Xem [hướng dẫn tạo quản trị viên](java-web/docs/DUYDAN_AUTH.md) và [đối chiếu bàn giao theo nhánh/commit](java-web/docs/TEAM_HANDOFF_2026-12-09.md). Dữ liệu demo không phải kết quả chính thức.
 
 - [Cài đặt Java MVC và SQL Server chi tiết](java-web/README.md)
 - [Danh sách module đề xuất và Git workflow](java-web/docs/TEAM_WORKFLOW.md) (đối chiếu phân công chính thức của nhóm)
 - [Hướng dẫn Frontend JSP](java-web/docs/UI_GUIDE.md)
 
-Các file React/Vite/Node.js ở thư mục gốc được giữ làm mã nguồn tham chiếu, không dùng để chạy bản Java MVC của môn học. Website hosting cũ có thể khác phiên bản Java MVC local.
+Các file React/Vite/Node.js ở thư mục gốc được giữ làm mã nguồn tham chiếu, không dùng để chạy bản Java MVC của môn học. Bản Java MVC trực tuyến: https://he-thong-quan-ly-giai-bongda.onrender.com/football/home (Render Free; có thể chậm khi khởi động sau thời gian không truy cập). Vercel chứa bản frontend cũ. Render triển khai từ develop-java-mvc; không đưa mật khẩu lên GitHub.

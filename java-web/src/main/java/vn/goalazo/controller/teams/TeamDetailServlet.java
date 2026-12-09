@@ -46,6 +46,7 @@ public final class TeamDetailServlet extends HttpServlet {
             List<Player> players = playerService.listPublicOfficialPlayers(teamId);
 
             List<SeasonOption> seasons = new SeasonDao().findPublic();
+            if(seasons.stream().noneMatch(x->x.getId()==team.getSeasonId()))throw new IllegalArgumentException("Mùa giải chưa công bố.");
             req.setAttribute("seasons", seasons);
             req.setAttribute("selectedSeason", team.getSeasonId());
             for (SeasonOption s : seasons) {

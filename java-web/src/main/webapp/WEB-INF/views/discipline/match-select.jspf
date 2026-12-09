@@ -1,0 +1,1 @@
+<label>Trận đã kết thúc <select name="match" required><c:forEach items="${matches}" var="m"><option value="<c:out value='${m.match_id}'/>">#<c:out value="${m.match_id}"/> · <c:out value="${m.home_name}"/> – <c:out value="${m.away_name}"/></option></c:forEach></select></label>

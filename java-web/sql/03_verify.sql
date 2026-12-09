@@ -4,7 +4,10 @@ FROM information_schema.tables
 WHERE TABLE_SCHEMA='dbo' AND TABLE_CATALOG=DB_NAME() AND table_type='BASE TABLE' AND table_name IN (
 'competitions','seasons','venues','users','user_roles','groups','teams','players','player_documents',
 'matches','match_lineups','match_officials','match_events','match_reports','disciplinary_cases','appeals',
-'team_finances','news','regulations','audit_logs','import_jobs');
+'team_finances','news','regulations','audit_logs','import_jobs','result_ban_served','result_event_state');
+SELECT COL_LENGTH(N'dbo.match_reports',N'review_state') AS review_state_bytes,
+       OBJECT_ID(N'dbo.result_ban_served',N'U') AS result_ban_served_id,
+       OBJECT_ID(N'dbo.result_event_state',N'U') AS result_event_state_id;
 SELECT c.name AS competition,s.season_id,s.name AS season,
 (SELECT COUNT(*) FROM dbo.[teams] t WHERE t.season_id=s.season_id) AS teams,
 (SELECT COUNT(*) FROM dbo.[matches] m WHERE m.season_id=s.season_id) AS matches

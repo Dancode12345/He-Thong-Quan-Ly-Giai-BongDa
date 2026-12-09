@@ -40,11 +40,11 @@ public final class PlayerManageServlet extends HttpServlet {
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        TeamsActor actor = TeamsRequestSupport.resolveActor(req);
         req.setAttribute("pagePath", "/teams");
         req.setAttribute("scoped", false);
         req.setAttribute("title", "Quản lý cầu thủ & hồ sơ");
         try {
+            TeamsActor actor = TeamsRequestSupport.resolveActor(req);
             long teamId = TeamsRequestSupport.requirePositiveLong(req.getParameter("teamId"), "đội bóng");
             List<Player> players = playerService.listTeamPlayersForManage(actor, teamId);
             Map<Long, List<PlayerDocument>> docsByPlayer = new HashMap<>();
@@ -53,6 +53,7 @@ public final class PlayerManageServlet extends HttpServlet {
             }
             req.setAttribute("teamId", teamId);
             req.setAttribute("players", players);
+            req.setAttribute("teamOrganizer", actor.isOrganizer());
             req.setAttribute("docsByPlayer", docsByPlayer);
             req.getRequestDispatcher("/WEB-INF/views/teams/manage-players.jsp").forward(req, resp);
         } catch (SecurityException e) {
@@ -68,9 +69,9 @@ public final class PlayerManageServlet extends HttpServlet {
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        TeamsActor actor = TeamsRequestSupport.resolveActor(req);
         String action = req.getParameter("action");
         try {
+            TeamsActor actor = TeamsRequestSupport.resolveActor(req);
             if (action == null || action.isBlank()) {
                 throw new IllegalArgumentException("Thiếu tham số action.");
             }

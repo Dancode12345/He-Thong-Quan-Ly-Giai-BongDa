@@ -1,0 +1,8 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:set var="title" value="${moduleTitle}" scope="request"/>
+<%@ include file="../header.jspf" %>
+<%@ include file="manage-nav.jspf" %>
+<div class="module-workspace">
+<nav class="module-breadcrumb" aria-label="Đường dẫn"><a href="<c:url value='/manage'/>">Điều hành</a><span aria-hidden="true">/</span>
+<c:choose><c:when test="${moduleGroup eq 'fixtures'}"><a href="<c:url value='/manage/fixtures'><c:param name='season' value='${moduleSeason}'/></c:url>">Lịch thi đấu</a></c:when><c:when test="${moduleGroup eq 'teams'}"><a href="<c:url value='/manage/roster'><c:param name='season' value='${moduleSeason}'/></c:url>">Đội &amp; cầu thủ</a></c:when><c:when test="${moduleGroup eq 'content'}"><a href="<c:url value='/manage/content'><c:param name='season' value='${moduleSeason}'/></c:url>">Tin tức &amp; điều lệ</a></c:when><c:otherwise><span>Quản lý giải đấu</span></c:otherwise></c:choose><span aria-hidden="true">/</span><strong aria-current="page"><c:out value="${moduleTitle}"/></strong></nav>
+<header class="home-hero module-hero"><div class="home-field-lines"></div><div class="module-hero-copy"><p class="module-kicker"><c:out value="${moduleKicker}"/></p><h1><c:out value="${moduleTitle}"/></h1><p><c:out value="${moduleDescription}"/></p></div><c:if test="${not empty moduleContext or not empty moduleSeason}"><div class="module-context"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="<c:url value='/assets/portal/icons.svg'/>#trophy"/></svg><div><small>PHẠM VI ĐIỀU HÀNH</small><strong><c:choose><c:when test="${not empty moduleContext}"><c:out value="${moduleContext}"/></c:when><c:otherwise>Mùa giải #<c:out value="${moduleSeason}"/></c:otherwise></c:choose></strong></div></div></c:if></header>

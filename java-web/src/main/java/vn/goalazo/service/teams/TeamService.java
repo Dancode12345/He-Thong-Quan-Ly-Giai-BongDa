@@ -173,8 +173,11 @@ public final class TeamService {
     /** Management read: all teams in a season (for BTC review). */
     public List<Team> getSeasonTeamsForManage(TeamsActor actor, long seasonId) throws SQLException {
         SeasonRegistrationInfo season = requireSeason(seasonId);
-        TeamsAuthorization.requireOrganizerInSeason(actor, season);
-        return teamRepo.findBySeason(seasonId, null);
+        TeamsAuthorization.requireAuthenticated(actor);
+        if(!actor.hasSeasonScope(seasonId,season.getCompetitionId()))throw new SecurityException("Không thuộc phạm vi mùa giải.");
+        if(actor.isOrganizer())return teamRepo.findBySeason(seasonId,null);
+        if(actor.isCoach())return teamRepo.findBySeason(seasonId,null).stream().filter(t->t.getCoachUserId()!=null&&t.getCoachUserId()==actor.getUserId()).toList();
+        throw new SecurityException("Chỉ BTC hoặc HLV được quản lý đội bóng.");
     }
 
     /** Public read: approved team detail only; hides pending/rejected teams and review notes. */
