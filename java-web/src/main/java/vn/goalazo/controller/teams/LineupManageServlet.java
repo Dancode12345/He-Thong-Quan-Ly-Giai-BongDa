@@ -38,15 +38,18 @@ public final class LineupManageServlet extends HttpServlet {
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        TeamsActor actor = TeamsRequestSupport.resolveActor(req);
         req.setAttribute("pagePath", "/teams");
         req.setAttribute("scoped", false);
         req.setAttribute("title", "Đăng ký đội hình trận đấu");
         try {
+            TeamsActor actor = TeamsRequestSupport.resolveActor(req);
             long matchId = TeamsRequestSupport.requirePositiveLong(req.getParameter("matchId"), "trận đấu");
             long teamId = TeamsRequestSupport.requirePositiveLong(req.getParameter("teamId"), "đội bóng");
-            List<Player> roster = playerService.listTeamPlayersForManage(actor, teamId);
-            List<MatchLineupEntry> lineup = lineupService.getLineup(matchId, teamId);
+            var page=lineupService.viewForManage(actor,matchId,teamId);
+            List<Player> roster=page.roster();
+            List<MatchLineupEntry> lineup=page.lineup();
+            req.setAttribute("canSubmitLineup",page.canSubmit());
+            req.setAttribute("canApproveLineup",page.canApprove());
             req.setAttribute("matchId", matchId);
             req.setAttribute("teamId", teamId);
             req.setAttribute("roster", roster);
@@ -65,9 +68,9 @@ public final class LineupManageServlet extends HttpServlet {
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        TeamsActor actor = TeamsRequestSupport.resolveActor(req);
         String action = req.getParameter("action");
         try {
+            TeamsActor actor = TeamsRequestSupport.resolveActor(req);
             if (action == null || action.isBlank()) {
                 throw new IllegalArgumentException("Thiếu tham số action.");
             }
@@ -84,7 +87,7 @@ public final class LineupManageServlet extends HttpServlet {
                     List<LineupSubmissionItem> items = new ArrayList<>(playerIds.length);
                     for (int i = 0; i < playerIds.length; i++) {
                         long pid = TeamsRequestSupport.requirePositiveLong(playerIds[i], "cầu thủ");
-                        items.add(new LineupSubmissionItem(pid, selectionTypes[i], pid == captainId));
+                        if (!"omit".equals(selectionTypes[i])) items.add(new LineupSubmissionItem(pid, selectionTypes[i], pid == captainId));
                     }
                     lineupService.submitLineup(actor, matchId, teamId, items);
                 }

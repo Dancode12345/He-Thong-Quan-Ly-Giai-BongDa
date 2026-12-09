@@ -207,17 +207,7 @@ public final class WorkspaceDao {
                         require(count(c,"SELECT COUNT_BIG(*) FROM dbo.match_officials o JOIN dbo.match_officials other ON other.user_id=o.user_id JOIN dbo.matches m ON m.match_id=other.match_id WHERE o.match_id=? AND o.status<>'cancelled' AND other.status<>'cancelled' AND m.match_id<>? AND m.status IN ('upcoming','live') AND m.scheduled_at=?",key,key,at)==0,"Trọng tài trùng giờ.");
                         update(c,"UPDATE dbo.matches SET scheduled_at=?,venue_id=? WHERE match_id=? AND season_id=?",at,venue,key,s.id);entity="matches";
                     }
-                    case "result" -> {
-                        require("ongoing".equals(s.status),"Giải chưa bắt đầu.");
-                        key=id(param(p,"matchId"));var m=match(c,s,key);require(Set.of("upcoming","live").contains(m.get(0))&&!m.get(2).isEmpty()&&!m.get(3).isEmpty(),"Trận không thể cập nhật.");
-                        require(count(c,"SELECT COUNT_BIG(*) FROM dbo.match_reports WHERE match_id=? AND (is_locked=1 OR submitted_at IS NOT NULL)",key)==0&&count(c,"SELECT COUNT_BIG(*) FROM dbo.match_events WHERE match_id=?",key)==0,"Trận đã có biên bản hoặc diễn biến; dùng module kết quả chi tiết.");
-                        int hs=number(param(p,"homeScore"),0,99,"Bàn thắng đội nhà"),as=number(param(p,"awayScore"),0,99,"Bàn thắng đội khách");
-                        Long winner=hs>as?Long.valueOf(m.get(2)):hs<as?Long.valueOf(m.get(3)):null;Integer ph=null,pa=null;String type="normal";
-                        if(winner==null&&Set.of("quarterfinal","semifinal","final").contains(m.get(1))){
-                            ph=number(param(p,"penaltyHome"),0,99,"Luân lưu đội nhà");pa=number(param(p,"penaltyAway"),0,99,"Luân lưu đội khách");require(!ph.equals(pa),"Luân lưu phải phân thắng bại.");winner=Long.valueOf(ph>pa?m.get(2):m.get(3));type="penalty";
-                        }
-                        update(c,"UPDATE dbo.matches SET home_score=?,away_score=?,penalty_home=?,penalty_away=?,winner_team_id=?,result_type=?,status='finished' WHERE match_id=? AND season_id=?",hs,as,ph,pa,winner,type,key,s.id);entity="matches";
-                    }
+                    case "result" -> throw new IllegalArgumentException("Dùng trang Kết quả & biên bản để gửi và duyệt kết quả.");
                     default -> throw new IllegalArgumentException("Thao tác lịch/kết quả không hợp lệ.");
                     }
                 }
@@ -225,7 +215,7 @@ public final class WorkspaceDao {
                     switch(action){
                     case "news_create" -> {key=insert(c,"INSERT dbo.news(season_id,author_id,title,slug,category,content) OUTPUT INSERTED.news_id VALUES(?,?,?,?,?,?)",s.id,actor.id(),required(param(p,"title"),255,"Tiêu đề"),"news-"+UUID.randomUUID(),pick(param(p,"category"),Set.of("news","announcement"),"Loại tin không hợp lệ."),required(param(p,"content"),10000,"Nội dung"));entity="news";}
                     case "news_edit" -> {key=id(param(p,"newsId"));update(c,"UPDATE dbo.news SET title=?,content=?,updated_at=CURRENT_TIMESTAMP WHERE news_id=? AND season_id=?",required(param(p,"title"),255,"Tiêu đề"),required(param(p,"content"),10000,"Nội dung"),key,s.id);entity="news";}
-                    case "news_status" -> {key=id(param(p,"newsId"));String state=pick(param(p,"status"),Set.of("published","hidden"),"Trạng thái không hợp lệ.");if("published".equals(state))require(s.published,"Công bố giải trước.");update(c,"UPDATE dbo.news SET status=?,published_at=CASE WHEN ?='published' THEN CURRENT_TIMESTAMP ELSE published_at END,updated_at=CURRENT_TIMESTAMP WHERE news_id=? AND season_id=?",state,state,key,s.id);entity="news";}
+                    case "news_status" -> {key=id(param(p,"newsId"));String state=pick(param(p,"status"),Set.of("published","hidden"),"Trạng thái không hợp lệ.");if("published".equals(state))require(s.published,"Công bố giải trước.");update(c,"UPDATE dbo.news SET status=?,published_at=CASE WHEN ?='published' THEN CAST(CONVERT(char(19),SYSDATETIME(),126) AS datetime2(0)) ELSE published_at END,updated_at=CURRENT_TIMESTAMP WHERE news_id=? AND season_id=?",state,state,key,s.id);entity="news";}
                     case "regulation_create" -> {key=insert(c,"INSERT dbo.regulations(season_id,title,content,updated_by) OUTPUT INSERTED.regulation_id VALUES(?,?,?,?)",s.id,required(param(p,"title"),255,"Tiêu đề"),required(param(p,"content"),10000,"Nội dung"),actor.id());entity="regulations";}
                     case "regulation_edit" -> {key=id(param(p,"regulationId"));update(c,"UPDATE dbo.regulations SET title=?,content=?,updated_by=? WHERE regulation_id=? AND season_id=? AND status<>'published'",required(param(p,"title"),255,"Tiêu đề"),required(param(p,"content"),10000,"Nội dung"),actor.id(),key,s.id);entity="regulations";}
                     case "regulation_status" -> {key=id(param(p,"regulationId"));String state=pick(param(p,"status"),Set.of("published","hidden"),"Trạng thái không hợp lệ.");if("published".equals(state))require(s.published,"Công bố giải trước.");update(c,"UPDATE dbo.regulations SET status=?,effective_at=CASE WHEN ?='published' THEN CAST(CURRENT_TIMESTAMP AS date) ELSE effective_at END,updated_by=? WHERE regulation_id=? AND season_id=?",state,state,actor.id(),key,s.id);entity="regulations";}

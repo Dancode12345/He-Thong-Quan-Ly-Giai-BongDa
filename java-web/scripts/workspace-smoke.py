@@ -42,9 +42,54 @@ roster=req(b,'/manage/roster?season='+sid)
 assert team in roster and 'Chờ duyệt' in roster
 action('close_registration')
 req(guest,'/registration',dict(csrf=guest_token,season=sid,name='Late '+team),400)
+# Tiến's detailed content routes, scoped authorization and portable report files.
+news_path='/manage/content/news'
+rules_path='/manage/content/regulations'
+req(guest,news_path+'?season='+sid,expected=403)
+req(guest,rules_path+'?season='+sid,expected=403)
+req(b,news_path+'?season='+sid)
+req(b,rules_path+'?season='+sid)
+headline='CI news '+secrets.token_hex(4)
+rule_title='CI rule '+secrets.token_hex(4)
+news_data=dict(csrf=csrf,action='save',seasonId=sid,title=headline,category='news',content='Tin kiểm thử',status='published')
+req(b,news_path,dict(news_data,csrf='invalid'),403)
+req(b,news_path,news_data,303)
+assert headline in req(b,news_path+'?season='+sid)
+public_news=req(guest,'/news?season='+sid)
+assert headline in public_news,('Published headline must be visible immediately',headline,sid)
+assert headline in req(guest,'/home?season='+sid),('Published headline must appear on the home page',headline)
+# Also exercise the draft -> published transition; no retry or sleep masks a timestamp bug.
+draft_title='CI draft '+secrets.token_hex(4)
+req(b,news_path,dict(news_data,title=draft_title,status='draft'),303)
+draft_page=req(b,news_path+'?season='+sid+'&keyword='+urllib.parse.quote(draft_title))
+draft_id=re.search(r'name="newsId"\s+value="(\d+)"',draft_page)
+assert draft_id and draft_title not in req(guest,'/news?season='+sid)
+req(b,news_path,dict(csrf=csrf,action='status',seasonId=sid,newsId=draft_id.group(1),status='published'),303)
+assert draft_title in req(guest,'/news?season='+sid)
+rule_data=dict(csrf=csrf,action='save',seasonId=sid,title=rule_title,content='Điều lệ kiểm thử',version='1',status='published')
+req(b,rules_path,rule_data,303)
+assert rule_title in req(b,rules_path+'?season='+sid)
+assert rule_title in req(guest,'/regulations?season='+sid)
+req(guest,'/reports?season='+sid)
+for fmt,signature,content_type in [('xlsx',b'PK','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),('pdf',b'%PDF','application/pdf')]:
+    with guest.open(base+'/reports/export?season='+sid+'&format='+fmt,timeout=60) as response:
+        assert response.code==200 and response.headers.get_content_type()==content_type
+        assert response.read(4).startswith(signature),fmt
 action('unpublish')
+req(guest,'/reports/export?season='+sid+'&format=xlsx',expected=400)
 req(guest,'/teams?season='+sid,expected=400)
 req(b,'/manage/roster?season='+sid+'&tab=players')
 req(b,'/manage/fixtures?season='+sid+'&tab=standings')
 req(b,'/manage/content?season='+sid+'&tab=rules')
+req(guest,'/manage/statistics?season='+sid,expected=403)
+assert 'Ghi bàn, kiến tạo' in req(b,'/manage/statistics?season='+sid)
+req(b,'/manage/statistics',dict(csrf='invalid',season=sid,match='1',action='record'),403)
+req(b,'/manage/statistics',dict(csrf=csrf,season=sid,match='1',action='record'),403)
+# Each detail servlet must render in the authorized scope, reject guests and require CSRF.
+for route in ('groups','draw','roundrobin','knockout','schedule','officials'):
+    path='/manage/fixtures/'+route
+    req(guest,path+'?seasonId='+sid,expected=403)
+    req(b,path+'?seasonId='+sid)
+    req(b,path,dict(csrf='invalid',seasonId=sid,action='invalid'),403)
+    req(b,path+'?seasonId=-1',expected=400)
 print('PASS workspace: create profile, public visibility, registration, pending team, closed registration and independent tabs')

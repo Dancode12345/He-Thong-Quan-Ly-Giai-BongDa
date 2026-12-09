@@ -12,6 +12,7 @@
 <section class="site-surface pad">
     <h2>Đăng ký cầu thủ mới (MOD-03-01)</h2>
     <form method="post" action="<c:url value='/manage/teams/players'/>" class="filter-grid">
+        <input type="hidden" name="csrf" value="<c:out value='${csrf}'/>">
         <input type="hidden" name="action" value="register_player">
         <input type="hidden" name="teamId" value="<c:out value='${teamId}'/>">
         <label>Họ và tên<input class="site-select" type="text" name="fullName" maxlength="150" required></label>
@@ -52,6 +53,7 @@
                         <td><span class="status-tag"><c:out value="${p.eligible ? 'Đủ điều kiện' : 'Chưa đủ'}"/></span></td>
                         <td>
                             <form method="post" action="<c:url value='/manage/teams/players'/>">
+        <input type="hidden" name="csrf" value="<c:out value='${csrf}'/>">
                                 <input type="hidden" name="action" value="assign_jersey">
                                 <input type="hidden" name="teamId" value="<c:out value='${teamId}'/>">
                                 <input type="hidden" name="playerId" value="<c:out value='${p.playerId}'/>">
@@ -60,11 +62,16 @@
                             </form>
                         </td>
                         <td>
+                            <form method="post" action="<c:url value='/manage/teams/players'/>">
+                                <input type="hidden" name="csrf" value="<c:out value='${csrf}'/>"><input type="hidden" name="action" value="submit_document"><input type="hidden" name="teamId" value="${teamId}"><input type="hidden" name="playerId" value="${p.playerId}">
+                                <label>Loại giấy tờ<select name="docType"><option value="identity">Định danh</option><option value="medical">Y tế</option><option value="insurance">Bảo hiểm</option></select></label><label>Mã tệp riêng tư<input name="privateFileKey" maxlength="500" required></label><button type="submit">Nộp hồ sơ</button>
+                            </form>
                             <c:forEach items="${docsByPlayer[p.playerId]}" var="d">
                                 <div>
                                     <strong><c:out value="${d.docType}"/></strong>:
                                     <span class="status-tag"><c:out value="${d.verifyStatus}"/></span>
-                                    <form method="post" action="<c:url value='/manage/teams/players'/>">
+                                    <c:if test="${teamOrganizer}"><form method="post" action="<c:url value='/manage/teams/players'/>">
+        <input type="hidden" name="csrf" value="<c:out value='${csrf}'/>">
                                         <input type="hidden" name="action" value="verify_document">
                                         <input type="hidden" name="teamId" value="<c:out value='${teamId}'/>">
                                         <input type="hidden" name="documentId" value="<c:out value='${d.documentId}'/>">
@@ -74,7 +81,7 @@
                                             <option value="pending">Chờ duyệt</option>
                                         </select>
                                         <button class="site-button site-button-secondary" type="submit">Thẩm định</button>
-                                    </form>
+                                    </form></c:if>
                                 </div>
                             </c:forEach>
                         </td>

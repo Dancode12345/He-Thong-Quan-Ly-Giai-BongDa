@@ -139,6 +139,7 @@ public final class MatchLineupService {
         MatchContext match = requireMatch(matchId);
         SeasonRegistrationInfo season = requireSeason(match.getSeasonId());
         TeamsAuthorization.requireLineupApprover(actor, match, season);
+        if(!"upcoming".equals(match.getStatus()))throw new IllegalStateException("Chỉ duyệt đội hình trước trận đấu.");
 
         if (!match.includesTeam(teamId)) {
             throw new IllegalArgumentException("Đội bóng không tham gia trận đấu này.");
@@ -153,6 +154,21 @@ public final class MatchLineupService {
 
     public List<MatchLineupEntry> getLineup(long matchId, long teamId) throws SQLException {
         return lineupRepo.findByMatchAndTeam(matchId, teamId);
+    }
+
+    public record ManageView(List<Player> roster,List<MatchLineupEntry> lineup,boolean canSubmit,boolean canApprove){}
+    public ManageView viewForManage(TeamsActor actor,long matchId,long teamId)throws SQLException{
+        MatchContext match=requireMatch(matchId);
+        Team team=requireTeam(teamId);
+        SeasonRegistrationInfo season=requireSeason(match.getSeasonId());
+        if(team.getSeasonId()!=match.getSeasonId()||!match.includesTeam(teamId))throw new IllegalArgumentException("Đội không thuộc trận đấu.");
+        boolean upcoming="upcoming".equals(match.getStatus());
+        if(actor!=null&&actor.isReferee()){
+            TeamsAuthorization.requireLineupApprover(actor,match,season);
+            return new ManageView(List.of(),lineupRepo.findByMatchAndTeam(matchId,teamId),false,upcoming);
+        }
+        TeamsAuthorization.requireTeamManager(actor,team,season);
+        return new ManageView(playerRepo.findByTeam(teamId,false),lineupRepo.findByMatchAndTeam(matchId,teamId),upcoming,upcoming&&actor.isOrganizer());
     }
 
     private MatchContext requireMatch(long matchId) throws SQLException {

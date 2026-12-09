@@ -62,6 +62,24 @@ for route, tabs in [('roster',('teams','groups','players')),('fixtures',('matche
     for tab in tabs:
         assert 'Giải đang quản lý' in request(b, '/manage/'+route+'?tab='+tab), (route,tab)
     request(browser(), '/manage/'+route, expected=403)
+results = request(b, '/manage/results')
+assert 'Kết quả và biên bản trận đấu' in unescape(results)
+# Each Tomcat instance uses the same disposable DB; the first smoke run creates
+# newer seasons. Select the seeded season explicitly rather than the latest one.
+demo_id = next((i for i, label in re.findall(r'<option value="(\d+)"[^>]*>(.*?)</option>', results, re.S)
+                if 'Mùa giải demo 2026' in unescape(label)), None)
+assert demo_id, 'Missing seeded season in result selector'
+results = request(b, '/manage/results?season='+demo_id)
+assert 'FC Phố Biển Nha Trang' in unescape(results)
+match_id = re.search(r'[?&]match=(\d+)', unescape(results))
+assert match_id, 'Missing seeded match detail link'
+assert 'Diễn biến hợp lệ' in unescape(request(b, '/manage/results?season='+demo_id+'&match='+match_id.group(1)))
+assert 'Kỷ luật & khiếu nại' in unescape(request(b, '/manage/discipline?season='+demo_id))
+assert 'Bảng xếp hạng chính thức' in unescape(request(b, '/standings?season='+demo_id))
+request(browser(), '/manage/results', expected=403)
+request(browser(), '/manage/discipline', expected=403)
+request(b, '/manage/results', dict(action='start'), expected=403)
+print('PASS result, standings, discipline routes and CSRF')
 request(browser(), '/registration')
 request(browser(), '/registration', dict(season='1',name='Unauthorized registration'), expected=403)
 comp = request(b, '/manage/competitions?tab=competitions')

@@ -21,6 +21,8 @@ public=get('/teams?season='+sid)
 assert 'LQ10-11' in public and 'Khóa 24' in public
 stats=get('/statistics?season='+sid)
 assert 'Nguyễn Minh Khôi' in stats and 'Trần Gia Huy' in stats
+assert 'Bảng vua phá lưới' in stats and 'Bảng vua kiến tạo' in stats
+assert 'Ghi bàn nổi bật' in get('/home?season='+sid)
 news=get('/news?season='+sid)
 assert 'LQ10-11 lên ngôi vô địch' in news and 'reference-demo/demo14-n08.svg' in news
 assert 'NHÀ VÔ ĐỊCH' in get('/manage/competitions?tab=seasons')

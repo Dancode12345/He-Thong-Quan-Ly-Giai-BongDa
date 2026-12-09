@@ -3,7 +3,11 @@ package vn.goalazo.controller.teams;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
+import vn.goalazo.security.SessionAuth;
+import vn.goalazo.security.Viewer;
+import vn.goalazo.dao.teams.JdbcTeamDao;
+import java.sql.SQLException;
+import java.util.Set;
 import vn.goalazo.model.teams.TeamsActor;
 
 import java.io.IOException;
@@ -14,31 +18,27 @@ import java.time.format.DateTimeParseException;
  * Shared parameter parsing, session actor resolution, and error forwarding for teams Servlets.
  */
 final class TeamsRequestSupport {
-    static final String SESSION_ACTOR_ATTR = "auth.teamsActor";
-    static final String SESSION_USER_ID = "auth.userId";
-    static final String SESSION_ROLE = "auth.role";
-    static final String SESSION_COMPETITION_ID = "auth.competitionId";
-    static final String SESSION_SEASON_ID = "auth.seasonId";
-
     private TeamsRequestSupport() {}
 
-    static TeamsActor resolveActor(HttpServletRequest req) {
-        HttpSession session = req.getSession(false);
-        if (session == null) {
-            return null;
+    // Use only the Viewer refreshed by FoundationFilter. Resolve scope from the database.
+    static TeamsActor resolveActor(HttpServletRequest req) throws SQLException {
+        Viewer viewer=SessionAuth.current(req);
+        if(viewer==null)throw new SecurityException("Yêu cầu đăng nhập.");
+        JdbcTeamDao dao=new JdbcTeamDao();
+        long season;
+        if("/manage/teams".equals(req.getServletPath())){
+            season=requirePositiveLong(req.getParameter("POST".equals(req.getMethod())?"seasonId":"season"),"mùa giải");
+        }else{
+            long teamId=requirePositiveLong(req.getParameter("teamId"),"đội bóng");
+            season=dao.findById(teamId).orElseThrow(()->new IllegalArgumentException("Không tìm thấy đội bóng.")).getSeasonId();
         }
-        Object direct = session.getAttribute(SESSION_ACTOR_ATTR);
-        if (direct instanceof TeamsActor actor) {
-            return actor;
+        var info=dao.findSeasonInfo(season).orElseThrow(()->new IllegalArgumentException("Không tìm thấy mùa giải."));
+        long comp=info.getCompetitionId();
+        if(viewer.isSuperAdmin())return new TeamsActor(viewer.id(),TeamsActor.ROLE_SUPER_ADMIN,null,null);
+        for(String role:java.util.List.of("admin","secretary","coach","referee")){
+            if(viewer.allows(comp,season,Set.of(role)))return new TeamsActor(viewer.id(),role,comp,season);
         }
-        Object userIdObj = session.getAttribute(SESSION_USER_ID);
-        Object roleObj = session.getAttribute(SESSION_ROLE);
-        if (userIdObj instanceof Number n && roleObj instanceof String role && !role.isBlank()) {
-            Long compId = session.getAttribute(SESSION_COMPETITION_ID) instanceof Number c ? c.longValue() : null;
-            Long seasonId = session.getAttribute(SESSION_SEASON_ID) instanceof Number s ? s.longValue() : null;
-            return new TeamsActor(n.longValue(), role, compId, seasonId);
-        }
-        return null;
+        throw new SecurityException("Tài khoản không thuộc phạm vi mùa giải.");
     }
 
     static long requirePositiveLong(String raw, String label) {

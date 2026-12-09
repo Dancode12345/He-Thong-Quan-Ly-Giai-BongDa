@@ -7,27 +7,39 @@ import java.sql.*;
 
 @WebServlet("/api/health")
 public final class HealthServlet extends HttpServlet {
+    private static final int EXPECTED_TABLES=23;
     private static final String CHECK_SQL = """
         SELECT COUNT(*) FROM information_schema.tables
         WHERE TABLE_SCHEMA='dbo' AND TABLE_CATALOG=DB_NAME() AND table_type='BASE TABLE' AND table_name IN (
         'competitions','seasons','venues','users','user_roles','groups','teams','players','player_documents',
         'matches','match_lineups','match_officials','match_events','match_reports','disciplinary_cases','appeals',
-        'team_finances','news','regulations','audit_logs','import_jobs')
+        'team_finances','news','regulations','audit_logs','import_jobs','result_ban_served','result_event_state')
         """;
+    private static boolean columnsPresent(Connection c,String table,String... columns)throws SQLException{
+        try(PreparedStatement p=c.prepareStatement("SELECT CASE WHEN COL_LENGTH(?,?) IS NULL THEN 0 ELSE 1 END")){
+            p.setQueryTimeout(5);
+            for(String column:columns){
+                p.setString(1,table);p.setString(2,column);
+                try(ResultSet r=p.executeQuery()){if(!r.next()||r.getInt(1)!=1)return false;}
+            }
+            return true;
+        }
+    }
     @Override protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         resp.setContentType("application/json;charset=UTF-8");
         resp.setHeader("Cache-Control", "no-store");
         try (Connection c=Database.open(); PreparedStatement ps=c.prepareStatement(CHECK_SQL)) {
             ps.setQueryTimeout(5);
-            try (ResultSet rs=ps.executeQuery()) {
-                int count=rs.next()?rs.getInt(1):0;
-                boolean upgraded;
-                try(PreparedStatement check=c.prepareStatement("SELECT CASE WHEN COL_LENGTH(N'dbo.seasons',N'competition_profile') IS NOT NULL AND COL_LENGTH(N'dbo.seasons',N'venue_text') IS NOT NULL AND COL_LENGTH(N'dbo.seasons',N'is_published') IS NOT NULL AND COL_LENGTH(N'dbo.seasons',N'registration_online') IS NOT NULL AND COL_LENGTH(N'dbo.seasons',N'is_demo') IS NOT NULL THEN 1 ELSE 0 END")){
-                    check.setQueryTimeout(5);try(ResultSet meta=check.executeQuery()){upgraded=meta.next()&&meta.getInt(1)==1;}
-                }
-                resp.setStatus(count==21&&upgraded?200:503);
-                resp.getWriter().printf("{\"status\":\"%s\",\"database\":true,\"tables\":%d,\"expectedTables\":21,\"competitionProfile\":%s}",count!=21?"schema_incomplete":!upgraded?"schema_upgrade_required":"ok",count,upgraded);
-            }
+            int count;
+            try(ResultSet rs=ps.executeQuery()){count=rs.next()?rs.getInt(1):0;}
+            boolean profile=columnsPresent(c,"dbo.seasons","competition_profile","venue_text","is_published","registration_online","is_demo");
+            boolean review=columnsPresent(c,"dbo.match_reports","review_state","proposed_home","proposed_away","proposed_type","proposed_penalty_home","proposed_penalty_away","proposed_winner","result_reason","review_note")
+                &&columnsPresent(c,"dbo.result_ban_served","case_id","match_id")
+                &&columnsPresent(c,"dbo.result_event_state","event_id","previous_state");
+            boolean ready=count==EXPECTED_TABLES&&profile&&review;
+            resp.setStatus(ready?200:503);
+            resp.getWriter().printf("{\"status\":\"%s\",\"database\":true,\"tables\":%d,\"expectedTables\":%d,\"competitionProfile\":%s,\"resultReview\":%s}",
+                count!=EXPECTED_TABLES?"schema_incomplete":!ready?"schema_upgrade_required":"ok",count,EXPECTED_TABLES,profile,review);
         } catch (SQLException e) {
             getServletContext().log("Health check failed; SQLState=" + e.getSQLState());
             resp.setStatus(503);

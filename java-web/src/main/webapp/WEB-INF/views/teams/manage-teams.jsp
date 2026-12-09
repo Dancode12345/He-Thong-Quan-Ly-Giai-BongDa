@@ -12,6 +12,7 @@
 <section class="site-surface pad">
     <h2>Đăng ký đội bóng mới (MOD-02-01)</h2>
     <form method="post" action="<c:url value='/manage/teams'/>" class="filter-grid">
+        <input type="hidden" name="csrf" value="<c:out value='${csrf}'/>">
         <input type="hidden" name="action" value="register">
         <input type="hidden" name="seasonId" value="<c:out value='${selectedSeason}'/>">
         <label>Tên đội bóng<input class="site-select" type="text" name="name" maxlength="150" required></label>
@@ -26,11 +27,12 @@
 
 <section class="site-surface pad">
     <h2>Danh sách đội bóng trong mùa giải (MOD-02-02..04)</h2>
-    <form method="post" action="<c:url value='/manage/teams'/>">
+    <c:if test="${teamOrganizer}"><form method="post" action="<c:url value='/manage/teams'/>">
+        <input type="hidden" name="csrf" value="<c:out value='${csrf}'/>">
         <input type="hidden" name="action" value="close_registration">
         <input type="hidden" name="seasonId" value="<c:out value='${selectedSeason}'/>">
         <button class="site-button site-button-secondary" type="submit">Chốt đăng ký mùa giải</button>
-    </form>
+    </form></c:if>
     <div class="table-scroll">
         <table>
             <thead>
@@ -55,7 +57,8 @@
                         <td><c:out value="${empty t.reviewNote ? '—' : t.reviewNote}"/></td>
                         <td>
                             <a href="<c:url value='/manage/teams/players'><c:param name='teamId' value='${t.teamId}'/></c:url>">Cầu thủ</a>
-                            <form method="post" action="<c:url value='/manage/teams'/>">
+                            <c:if test="${teamOrganizer}"><form method="post" action="<c:url value='/manage/teams'/>">
+        <input type="hidden" name="csrf" value="<c:out value='${csrf}'/>">
                                 <input type="hidden" name="action" value="review">
                                 <input type="hidden" name="seasonId" value="<c:out value='${selectedSeason}'/>">
                                 <input type="hidden" name="teamId" value="<c:out value='${t.teamId}'/>">
@@ -66,7 +69,7 @@
                                 </select>
                                 <input class="site-select" type="text" name="reviewNote" placeholder="Ghi chú duyệt...">
                                 <button class="site-button site-button-secondary" type="submit">Cập nhật</button>
-                            </form>
+                            </form></c:if>
                         </td>
                     </tr>
                 </c:forEach>

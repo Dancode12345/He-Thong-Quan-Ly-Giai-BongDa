@@ -1,0 +1,1 @@
+<input type="hidden" name="csrf" value="<c:out value='${csrf}'/>"><input type="hidden" name="season" value="<c:out value='${seasonId}'/>"><input type="hidden" name="match" value="<c:out value='${selected.match_id}'/>">
