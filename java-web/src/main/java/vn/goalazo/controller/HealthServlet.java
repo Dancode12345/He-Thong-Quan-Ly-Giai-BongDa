@@ -16,13 +16,12 @@ public final class HealthServlet extends HttpServlet {
         'team_finances','news','regulations','audit_logs','import_jobs','result_ban_served','result_event_state')
         """;
     private static boolean columnsPresent(Connection c,String table,String... columns)throws SQLException{
-        try(PreparedStatement p=c.prepareStatement("SELECT CASE WHEN COL_LENGTH(?,?) IS NULL THEN 0 ELSE 1 END")){
+        if(columns.length==0)return true;
+        String sql="SELECT "+String.join("+",java.util.Collections.nCopies(columns.length,"CASE WHEN COL_LENGTH(?,?) IS NULL THEN 0 ELSE 1 END"));
+        try(PreparedStatement p=c.prepareStatement(sql)){
             p.setQueryTimeout(5);
-            for(String column:columns){
-                p.setString(1,table);p.setString(2,column);
-                try(ResultSet r=p.executeQuery()){if(!r.next()||r.getInt(1)!=1)return false;}
-            }
-            return true;
+            for(int i=0;i<columns.length;i++){p.setString(i*2+1,table);p.setString(i*2+2,columns[i]);}
+            try(ResultSet r=p.executeQuery()){return r.next()&&r.getInt(1)==columns.length;}
         }
     }
     @Override protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
