@@ -9,6 +9,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import vn.goalazo.config.Database;
+import vn.goalazo.service.PublicDataCache;
 import java.util.Set;
 import vn.goalazo.security.*;
 import vn.goalazo.dao.system.AuthDao;
@@ -85,6 +86,17 @@ public final class FoundationFilter implements Filter {
         if(post){try{if(!SessionAuth.valid(req)){res.sendError(403);return;}}catch(IllegalStateException e){res.sendError(413);return;}}
         if(FIXTURE_ROUTES.contains(path)&&!authorizeFixture(req,res,v,path,post))return;
         if(v!=null||login||registration){req.setAttribute("csrf",SessionAuth.token(req.getSession(true)));}
-        chain.doFilter(request,response);
+        // Only packaged static assets can be browser-cached. Never cache session pages or exports.
+        if(!post && v==null && path.startsWith("/assets/")
+            && path.matches("(?i)^/assets/[a-z0-9_./-]+\\.(css|js|svg|webp|png|jpe?g|gif|woff2?|ico)$")
+            && !path.contains("..") && req.getServletContext().getResource(path)!=null){
+            res.setHeader("Cache-Control","public, max-age=3600, must-revalidate");
+        }
+        try {
+            chain.doFilter(request,response);
+        } finally {
+            // Invalidate even if a handler throws after committing a database update.
+            if(post) PublicDataCache.invalidateAll();
+        }
     }
 }
