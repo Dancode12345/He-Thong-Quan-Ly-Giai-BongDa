@@ -11,6 +11,8 @@ fi
 config="$CATALINA_HOME/conf/server.xml"
 # The stock Tomcat HTTP connector listens on all interfaces.
 # Render supplies PORT (usually 10000); local Docker defaults to 8080.
-grep -q 'port="8080"' "$config" || { echo "Expected Tomcat HTTP connector not found" >&2; exit 1; }
-sed -i "s/port=\"8080\"/port=\"$port\"/" "$config"
+original="$config.goalazo-original"
+if [ ! -f "$original" ]; then cp "$config" "$original"; fi
+grep -q 'port="8080"' "$original" || { echo "Expected Tomcat HTTP connector not found" >&2; exit 1; }
+sed "s/port=\"8080\"/port=\"$port\"/" "$original" > "$config"
 exec "$CATALINA_HOME/bin/catalina.sh" run
