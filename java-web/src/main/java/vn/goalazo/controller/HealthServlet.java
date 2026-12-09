@@ -15,26 +15,30 @@ public final class HealthServlet extends HttpServlet {
         'matches','match_lineups','match_officials','match_events','match_reports','disciplinary_cases','appeals',
         'team_finances','news','regulations','audit_logs','import_jobs','result_ban_served','result_event_state')
         """;
-    private static boolean columnsPresent(Connection c,String table,String... columns)throws SQLException{
-        if(columns.length==0)return true;
-        String sql="SELECT "+String.join("+",java.util.Collections.nCopies(columns.length,"CASE WHEN COL_LENGTH(?,?) IS NULL THEN 0 ELSE 1 END"));
-        try(PreparedStatement p=c.prepareStatement(sql)){
-            p.setQueryTimeout(5);
-            for(int i=0;i<columns.length;i++){p.setString(i*2+1,table);p.setString(i*2+2,columns[i]);}
-            try(ResultSet r=p.executeQuery()){return r.next()&&r.getInt(1)==columns.length;}
-        }
+    private static String columnsPresent(String table,String... columns){
+        return "CASE WHEN "+java.util.Arrays.stream(columns)
+            .map(column->"COL_LENGTH('"+table+"','"+column+"') IS NOT NULL")
+            .collect(java.util.stream.Collectors.joining(" AND "))+" THEN 1 ELSE 0 END";
     }
+    // Table and column names are fixed internal constants, never request input.
+    private static final String PROFILE_CHECK=columnsPresent("dbo.seasons","competition_profile","venue_text","is_published","registration_online","is_demo");
+    private static final String REVIEW_CHECK="CASE WHEN "+columnsPresent("dbo.match_reports","review_state","proposed_home","proposed_away","proposed_type","proposed_penalty_home","proposed_penalty_away","proposed_winner","result_reason","review_note")+"=1 AND "
+        +columnsPresent("dbo.result_ban_served","case_id","match_id")+"=1 AND "
+        +columnsPresent("dbo.result_event_state","event_id","previous_state")+"=1 THEN 1 ELSE 0 END";
+    private static final String HEALTH_SQL="SELECT ("+CHECK_SQL+") AS table_count, "+PROFILE_CHECK+" AS profile_ok, "+REVIEW_CHECK+" AS review_ok";
     @Override protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         resp.setContentType("application/json;charset=UTF-8");
         resp.setHeader("Cache-Control", "no-store");
-        try (Connection c=Database.open(); PreparedStatement ps=c.prepareStatement(CHECK_SQL)) {
+        try (Connection c=Database.open(); PreparedStatement ps=c.prepareStatement(HEALTH_SQL)) {
             ps.setQueryTimeout(5);
             int count;
-            try(ResultSet rs=ps.executeQuery()){count=rs.next()?rs.getInt(1):0;}
-            boolean profile=columnsPresent(c,"dbo.seasons","competition_profile","venue_text","is_published","registration_online","is_demo");
-            boolean review=columnsPresent(c,"dbo.match_reports","review_state","proposed_home","proposed_away","proposed_type","proposed_penalty_home","proposed_penalty_away","proposed_winner","result_reason","review_note")
-                &&columnsPresent(c,"dbo.result_ban_served","case_id","match_id")
-                &&columnsPresent(c,"dbo.result_event_state","event_id","previous_state");
+            boolean profile, review;
+            try(ResultSet rs=ps.executeQuery()){
+                if(!rs.next())throw new SQLException("Missing health check result");
+                count=rs.getInt("table_count");
+                profile=rs.getInt("profile_ok")==1;
+                review=rs.getInt("review_ok")==1;
+            }
             boolean ready=count==EXPECTED_TABLES&&profile&&review;
             resp.setStatus(ready?200:503);
             resp.getWriter().printf("{\"status\":\"%s\",\"database\":true,\"tables\":%d,\"expectedTables\":%d,\"competitionProfile\":%s,\"resultReview\":%s}",

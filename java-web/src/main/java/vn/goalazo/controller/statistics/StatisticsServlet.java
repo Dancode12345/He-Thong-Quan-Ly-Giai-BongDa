@@ -16,12 +16,16 @@ import vn.goalazo.service.statistics.Leaderboard;
 public final class StatisticsServlet extends HttpServlet {
     @Override protected void doGet(HttpServletRequest req,HttpServletResponse res)throws IOException,ServletException{
         req.setAttribute("title","Thống kê cầu thủ");req.setAttribute("pagePath","/statistics");req.setAttribute("scoped",true);
+        long started=System.nanoTime();
         try{
             var seasons=new SeasonDao().findPublic();Long selected=SeasonSelection.select(req.getParameter("season"),seasons);
             req.setAttribute("seasons",seasons);req.setAttribute("selectedSeason",selected);
             if(selected!=null)for(var s:seasons)if(s.getId()==selected)req.setAttribute("seasonLabel",s.getLabel());
             List<PlayerStat> rows=selected==null?List.of():StatisticsDao.totals(selected);
             req.setAttribute("scorers",Leaderboard.rank(rows,false));req.setAttribute("assistLeaders",Leaderboard.rank(rows,true));
+            long elapsed=(System.nanoTime()-started)/1_000_000;
+            res.setHeader("Server-Timing","statistics-data;dur="+elapsed);
+            if(elapsed>=1000)getServletContext().log("Slow statistics data: "+elapsed+"ms");
             req.getRequestDispatcher("/WEB-INF/views/statistics/index.jsp").forward(req,res);
         }catch(IllegalArgumentException e){res.setStatus(400);req.setAttribute("message",e.getMessage());req.getRequestDispatcher("/WEB-INF/views/error.jsp").forward(req,res);}
         catch(SQLException e){getServletContext().log("Statistics SQLState="+e.getSQLState());res.setStatus(503);req.setAttribute("message","Chưa kết nối được SQL Server hoặc chưa khởi tạo schema.");req.getRequestDispatcher("/WEB-INF/views/error.jsp").forward(req,res);}
