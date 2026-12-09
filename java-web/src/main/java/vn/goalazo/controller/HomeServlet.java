@@ -19,6 +19,7 @@ public final class HomeServlet extends HttpServlet {
         req.setAttribute("title","Trang chủ");
         req.setAttribute("scoped",true);
         req.setAttribute("teamLogos",TeamLogos.BY_CODE);
+        long started=System.nanoTime();
         try {
             List<SeasonOption> seasons=new SeasonDao().findPublic();
             Long selected=SeasonSelection.select(req.getParameter("season"),seasons);
@@ -28,16 +29,17 @@ public final class HomeServlet extends HttpServlet {
                 for (SeasonOption s:seasons) if(s.getId()==selected) req.setAttribute("seasonLabel",s.getLabel());
                 HomeDao dao=new HomeDao();
                 req.setAttribute("registrationAvailable",new vn.goalazo.dao.competitions.RegistrationDao().isOpen(selected));
-                var info=dao.seasonInfo(selected);
+                var snapshot=dao.snapshot(selected);
+                var info=snapshot.seasonInfo();
                 if(!info.isEmpty()) req.setAttribute("seasonInfo",info.get(0));
-                var summary=dao.summary(selected);
+                var summary=snapshot.summary();
                 if(!summary.isEmpty()) req.setAttribute("summary",summary.get(0));
-                req.setAttribute("clubs",dao.clubs(selected));
-                var featured=dao.featured(selected);
+                req.setAttribute("clubs",snapshot.clubs());
+                var featured=snapshot.featured();
                 req.setAttribute("scoreRail",featured);
-                req.setAttribute("homeScorers",new vn.goalazo.dao.ReadDao().select(vn.goalazo.dao.statistics.StatisticsDao.PUBLIC_LIST,selected).stream().limit(3).toList());
+                req.setAttribute("homeScorers",snapshot.scorers());
                 if(!featured.isEmpty()) req.setAttribute("featured",featured.get(0));
-                req.setAttribute("homeNews",dao.news(selected));
+                req.setAttribute("homeNews",snapshot.news());
                 req.setAttribute("groupStandings",dao.standings(selected));
             }
         } catch (IllegalArgumentException e) {
@@ -47,6 +49,9 @@ public final class HomeServlet extends HttpServlet {
             getServletContext().log("Home data unavailable; SQLState="+e.getSQLState());
             req.setAttribute("dataUnavailable",true);
         }
+        long elapsed=(System.nanoTime()-started)/1_000_000;
+        resp.setHeader("Server-Timing","home-data;dur="+elapsed);
+        if(elapsed>=1000) getServletContext().log("Slow home data: "+elapsed+"ms");
         req.getRequestDispatcher("/WEB-INF/views/home.jsp").forward(req,resp);
     }
 }
