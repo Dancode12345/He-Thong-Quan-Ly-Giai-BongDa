@@ -13,7 +13,7 @@ public final class SeasonDao {
     public record PublicSeasons(List<SeasonOption> seasons, Set<Long> registrationOpen) {}
 
     public List<SeasonOption> findPublic() throws SQLException {
-        return findPublicWithRegistration().seasons();
+        return new ArrayList<>(findPublicWithRegistration().seasons());
     }
 
     public PublicSeasons findPublicWithRegistration() throws SQLException {
