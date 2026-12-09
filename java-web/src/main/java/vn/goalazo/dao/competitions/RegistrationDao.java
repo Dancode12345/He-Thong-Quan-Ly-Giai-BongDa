@@ -8,7 +8,8 @@ import java.util.*;
 import static vn.goalazo.service.competitions.CompetitionRules.*;
 
 public final class RegistrationDao {
-    private static final String OPEN="s.status='scheduled' AND s.registration_closed=0 AND s.registration_online=1 AND s.is_published=1 AND s.is_demo=0";
+    // Shared predicate for public registration availability; expects seasons alias s.
+    public static final String OPEN="s.status='scheduled' AND s.registration_closed=0 AND s.registration_online=1 AND s.is_published=1 AND s.is_demo=0";
     public List<SeasonOption> available()throws SQLException{
         try(Connection c=Database.open();PreparedStatement p=c.prepareStatement("SELECT s.season_id,CONCAT(c.name,N' — ',s.name) FROM dbo.seasons s JOIN dbo.competitions c ON c.competition_id=s.competition_id WHERE "+OPEN+" ORDER BY s.start_date,s.season_id")){
             p.setQueryTimeout(10);try(ResultSet q=p.executeQuery()){var list=new ArrayList<SeasonOption>();while(q.next())list.add(new SeasonOption(q.getLong(1),q.getString(2)));return list;}
