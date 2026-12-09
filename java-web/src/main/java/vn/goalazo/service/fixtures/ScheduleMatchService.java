@@ -66,6 +66,9 @@ public class ScheduleMatchService {
         }
 
         try (Connection conn = Database.open()) {
+            conn.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
+            conn.setAutoCommit(false);
+            try {
             Map<Long, String> activeVenues = scheduleDao.findActiveVenues(conn);
             if (venueId != null && !activeVenues.containsKey(venueId)) {
                 throw new IllegalArgumentException("Sân thi đấu ID " + venueId + " không tồn tại hoặc đang ngừng hoạt động");
@@ -74,7 +77,7 @@ public class ScheduleMatchService {
             List<ScheduleMatchItem> allMatches = scheduleDao.findMatchesForConflict(conn, seasonId, venueId);
             ScheduleMatchItem target = null;
             for (ScheduleMatchItem m : allMatches) {
-                if (m.getMatchId() == matchId) {
+                if (m.getMatchId() == matchId && m.getSeasonId() == seasonId) {
                     target = m;
                     break;
                 }
@@ -94,6 +97,11 @@ public class ScheduleMatchService {
             boolean updated = scheduleDao.updateMatchSchedule(conn, seasonId, matchId, venueId, scheduledAt, normalizedStatus);
             if (!updated) {
                 throw new SQLException("Không thể cập nhật lịch cho trận #" + matchId);
+            }
+            conn.commit();
+            } catch (SQLException | RuntimeException ex) {
+                conn.rollback();
+                throw ex;
             }
         }
     }

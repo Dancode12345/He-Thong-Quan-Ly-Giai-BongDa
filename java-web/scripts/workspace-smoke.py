@@ -47,4 +47,11 @@ req(guest,'/teams?season='+sid,expected=400)
 req(b,'/manage/roster?season='+sid+'&tab=players')
 req(b,'/manage/fixtures?season='+sid+'&tab=standings')
 req(b,'/manage/content?season='+sid+'&tab=rules')
+# Each detail servlet must render in the authorized scope, reject guests and require CSRF.
+for route in ('groups','draw','roundrobin','knockout','schedule','officials'):
+    path='/manage/fixtures/'+route
+    req(guest,path+'?seasonId='+sid,expected=403)
+    req(b,path+'?seasonId='+sid)
+    req(b,path,dict(csrf='invalid',seasonId=sid,action='invalid'),403)
+    req(b,path+'?seasonId=-1',expected=400)
 print('PASS workspace: create profile, public visibility, registration, pending team, closed registration and independent tabs')

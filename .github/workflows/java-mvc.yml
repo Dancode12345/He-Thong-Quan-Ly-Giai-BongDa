@@ -25,6 +25,15 @@ jobs:
           java-version: '17'
           cache: maven
           cache-dependency-path: java-web/pom.xml
+      - name: Initialize pinned Maven distribution
+        working-directory: java-web
+        run: |
+          # Retry only the wrapper bootstrap, never a failed build or test.
+          for attempt in 1 2 3; do
+            if ./mvnw -B -v; then exit 0; fi
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 5)); fi
+          done
+          exit 1
       - name: Build WAR and Java unit tests
         run: cd java-web && ./mvnw -B clean verify
       - name: Start SQL Server 2022 Developer

@@ -42,6 +42,9 @@ public class MatchOfficialService {
         }
 
         try (Connection conn = Database.open()) {
+            conn.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
+            conn.setAutoCommit(false);
+            try {
             if (!officialDao.matchExistsInSeason(conn, seasonId, matchId)) {
                 throw new IllegalArgumentException("Trận đấu #" + matchId + " không thuộc mùa giải #" + seasonId);
             }
@@ -51,6 +54,11 @@ public class MatchOfficialService {
                         "Người dùng #" + userId + " đã được phân công vai trò " + normalizedRole + " cho trận #" + matchId);
             }
             officialDao.insertOfficial(conn, matchId, userId, normalizedRole, assignedBy, "assigned");
+            conn.commit();
+            } catch (SQLException | RuntimeException ex) {
+                conn.rollback();
+                throw ex;
+            }
         }
     }
 
