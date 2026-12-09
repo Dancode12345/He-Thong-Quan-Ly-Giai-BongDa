@@ -25,14 +25,15 @@ public final class HomeServlet extends HttpServlet {
         req.setAttribute("teamLogos",TeamLogos.BY_CODE);
         long started=System.nanoTime();
         try {
-            List<SeasonOption> seasons=new SeasonDao().findPublic();
+            var publicSeasons=new SeasonDao().findPublicWithRegistration();
+            List<SeasonOption> seasons=publicSeasons.seasons();
             Long selected=SeasonSelection.select(req.getParameter("season"),seasons);
             req.setAttribute("seasons",seasons);
             req.setAttribute("selectedSeason",selected);
             if (selected!=null) {
                 for (SeasonOption s:seasons) if(s.getId()==selected) req.setAttribute("seasonLabel",s.getLabel());
                 HomeDao dao=new HomeDao();
-                req.setAttribute("registrationAvailable",new vn.goalazo.dao.competitions.RegistrationDao().isOpen(selected));
+                req.setAttribute("registrationAvailable",publicSeasons.registrationOpen().contains(selected));
                 var snapshot=SNAPSHOTS.get(selected,()->dao.snapshot(selected));
                 var info=snapshot.seasonInfo();
                 if(!info.isEmpty()) req.setAttribute("seasonInfo",info.get(0));
