@@ -32,7 +32,7 @@ public final class NewsDao {
         ) THEN image_url ELSE NULL END
         FROM dbo.[news]
         WHERE season_id=? AND status='published'
-        AND published_at<=CURRENT_TIMESTAMP
+        AND published_at<=CAST(CONVERT(char(19),SYSDATETIME(),126) AS datetime2(0))
         ORDER BY published_at DESC,news_id DESC
         """;
 
@@ -80,7 +80,7 @@ public final class NewsDao {
              image_url, status, published_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?,
                 CASE WHEN ? = 'published'
-                     THEN SYSDATETIME() ELSE NULL END,
+                     THEN CAST(CONVERT(char(19),SYSDATETIME(),126) AS datetime2(0)) ELSE NULL END,
                 SYSDATETIME())
             """;
 
@@ -126,7 +126,7 @@ public final class NewsDao {
                 status = ?,
                 published_at = CASE
                     WHEN ? = 'published'
-                    THEN COALESCE(published_at, SYSDATETIME())
+                    THEN COALESCE(published_at, CAST(CONVERT(char(19),SYSDATETIME(),126) AS datetime2(0)))
                     ELSE published_at
                 END,
                 updated_at = SYSDATETIME()
@@ -161,7 +161,7 @@ public final class NewsDao {
                 status = ?,
                 published_at = CASE
                     WHEN ? = 'published'
-                    THEN COALESCE(published_at, SYSDATETIME())
+                    THEN COALESCE(published_at, CAST(CONVERT(char(19),SYSDATETIME(),126) AS datetime2(0)))
                     ELSE published_at
                 END,
                 updated_at = SYSDATETIME()

@@ -56,7 +56,7 @@ public final class HomeDao {
         return read.select("""
             SELECT TOP (3) title,CASE category WHEN 'announcement' THEN N'Thông báo' ELSE N'Tin tức' END,
                 CONVERT(nvarchar(10),published_at,103),LEFT(content,240)
-            FROM dbo.news WHERE season_id=? AND status='published' AND published_at<=CURRENT_TIMESTAMP
+            FROM dbo.news WHERE season_id=? AND status='published' AND published_at<=CAST(CONVERT(char(19),SYSDATETIME(),126) AS datetime2(0))
             ORDER BY published_at DESC,news_id DESC
             """,season);
     }
