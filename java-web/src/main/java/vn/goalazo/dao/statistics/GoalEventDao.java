@@ -86,7 +86,7 @@ public final class GoalEventDao {
     }
     public Page load(Viewer actor,String rawSeason,String rawMatch)throws SQLException{
         try(Connection c=Database.open()){
-            var seasons=seasons(c,actor);Long season=rawSeason==null||rawSeason.isBlank()?(seasons.isEmpty()?null:seasons.get(0).getId()):GoalRules.id(rawSeason);
+            var seasons=seasons(c,actor);Long season=rawSeason==null||rawSeason.isBlank()?(seasons.isEmpty()?null:Long.valueOf(seasons.get(0).getId())):Long.valueOf(GoalRules.id(rawSeason));
             if(season==null)return new Page(seasons,null,List.of(),Map.of(),List.of(),List.of(),false,0,0);
             permitted(seasons.stream().anyMatch(x->x.getId()==season));
             Scope s=scope(c,actor,season,false);
