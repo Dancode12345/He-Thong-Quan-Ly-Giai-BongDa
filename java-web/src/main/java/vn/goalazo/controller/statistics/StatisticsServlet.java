@@ -10,10 +10,12 @@ import vn.goalazo.dao.SeasonDao;
 import vn.goalazo.dao.statistics.StatisticsDao;
 import vn.goalazo.model.statistics.PlayerStat;
 import vn.goalazo.service.SeasonSelection;
+import vn.goalazo.service.PublicDataCache;
 import vn.goalazo.service.statistics.Leaderboard;
 
 @WebServlet("/statistics")
 public final class StatisticsServlet extends HttpServlet {
+    private static final PublicDataCache<List<PlayerStat>> TOTALS = new PublicDataCache<>(10, 8);
     @Override protected void doGet(HttpServletRequest req,HttpServletResponse res)throws IOException,ServletException{
         req.setAttribute("title","Thống kê cầu thủ");req.setAttribute("pagePath","/statistics");req.setAttribute("scoped",true);
         long started=System.nanoTime();
@@ -21,7 +23,7 @@ public final class StatisticsServlet extends HttpServlet {
             var seasons=new SeasonDao().findPublic();Long selected=SeasonSelection.select(req.getParameter("season"),seasons);
             req.setAttribute("seasons",seasons);req.setAttribute("selectedSeason",selected);
             if(selected!=null)for(var s:seasons)if(s.getId()==selected)req.setAttribute("seasonLabel",s.getLabel());
-            List<PlayerStat> rows=selected==null?List.of():StatisticsDao.totals(selected);
+            List<PlayerStat> rows=selected==null?List.of():TOTALS.get(selected,()->StatisticsDao.totals(selected));
             req.setAttribute("scorers",Leaderboard.rank(rows,false));req.setAttribute("assistLeaders",Leaderboard.rank(rows,true));
             long elapsed=(System.nanoTime()-started)/1_000_000;
             res.setHeader("Server-Timing","statistics-data;dur="+elapsed);
