@@ -90,7 +90,8 @@ public final class FoundationFilter implements Filter {
         if(!post && v==null && path.startsWith("/assets/")
             && path.matches("(?i)^/assets/[a-z0-9_./-]+\\.(css|js|svg|webp|png|jpe?g|gif|woff2?|ico)$")
             && !path.contains("..") && req.getServletContext().getResource(path)!=null){
-            res.setHeader("Cache-Control","public, max-age=3600, must-revalidate");
+            boolean code=path.toLowerCase(java.util.Locale.ROOT).matches(".*\\.(css|js)$");
+            res.setHeader("Cache-Control",code?"public, max-age=300, must-revalidate":"public, max-age=3600, must-revalidate");
         }
         try {
             chain.doFilter(request,response);
