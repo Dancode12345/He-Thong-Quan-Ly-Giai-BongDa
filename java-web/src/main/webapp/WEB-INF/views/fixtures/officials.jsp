@@ -1,52 +1,21 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
-<!DOCTYPE html>
-<html lang="vi">
-<head>
-    <meta charset="UTF-8">
-    <title>Phân công trọng tài &amp; cán bộ - MOD-04-06</title>
-    <link rel="stylesheet" href="<c:url value='/assets/portal/fixtures.css'/>" />
-</head>
-<body>
-    <nav class="fixture-nav"><a href="<c:url value='/manage/fixtures'><c:param name='season' value='${seasonId}'/></c:url>">← Quản trị lịch thi đấu</a> <a href="<c:url value='/manage/fixtures/groups'><c:param name='seasonId' value='${seasonId}'/></c:url>">Bảng đấu</a> <a href="<c:url value='/manage/fixtures/draw'><c:param name='seasonId' value='${seasonId}'/></c:url>">Bốc thăm</a> <a href="<c:url value='/manage/fixtures/roundrobin'><c:param name='seasonId' value='${seasonId}'/></c:url>">Vòng tròn</a> <a href="<c:url value='/manage/fixtures/knockout'><c:param name='seasonId' value='${seasonId}'/></c:url>">Loại trực tiếp</a> <a href="<c:url value='/manage/fixtures/schedule'><c:param name='seasonId' value='${seasonId}'/></c:url>">Xếp lịch</a> <a href="<c:url value='/manage/fixtures/officials'><c:param name='seasonId' value='${seasonId}'/></c:url>">Trọng tài</a></nav>
-    <h1>Phân công trọng tài &amp; cán bộ trận đấu (Mùa giải #<c:out value="${seasonId}" />)</h1>
-
-    <p>
-        <a href="<c:url value='/manage/fixtures/groups'><c:param name='seasonId' value='${seasonId}'/></c:url>">
-            MOD-04-01: Bảng đấu
-        </a>
-        |
-        <a href="<c:url value='/manage/fixtures/draw'><c:param name='seasonId' value='${seasonId}'/></c:url>">
-            MOD-04-02: Hạt giống &amp; Bốc thăm
-        </a>
-        |
-        <a href="<c:url value='/manage/fixtures/roundrobin'><c:param name='seasonId' value='${seasonId}'/></c:url>">
-            MOD-04-03: Vòng tròn
-        </a>
-        |
-        <a href="<c:url value='/manage/fixtures/knockout'><c:param name='seasonId' value='${seasonId}'/></c:url>">
-            MOD-04-04: Loại trực tiếp
-        </a>
-        |
-        <a href="<c:url value='/manage/fixtures/schedule'><c:param name='seasonId' value='${seasonId}'/></c:url>">
-            MOD-04-05: Xếp sân &amp; giờ
-        </a>
-    </p>
-
-    <c:if test="${not empty param.msg}">
-        <p class="fixture-success">Thao tác thành công: <c:out value="${param.msg}" /></p>
+<c:set var="moduleTitle" value="Phân công trọng tài"/><c:set var="moduleDescription" value="Quản lý cán bộ theo từng trận đấu."/><c:set var="moduleKicker" value="TỔ CHỨC THI ĐẤU · MOD-04-06"/><c:set var="moduleGroup" value="fixtures"/><c:set var="moduleSeason" value="${seasonId}"/>
+<%@ include file="../system/module-start.jspf" %>
+<c:set var="fixtureTab" value="officials"/>
+<%@ include file="module-tabs.jspf" %>
+<div class="module-stats"><article class="site-surface module-stat"><span>TRẬN ĐẤU</span><strong><c:out value="${matches.size()}"/></strong><small>Trong mùa giải</small></article><article class="site-surface module-stat"><span>NHÂN SỰ</span><strong><c:out value="${candidates.size()}"/></strong><small>Được cấp quyền</small></article><article class="site-surface module-stat"><span>PHÂN CÔNG</span><strong><c:out value="${officials.size()}"/></strong><small>Bản ghi phân công</small></article></div><c:if test="${not empty param.msg}">
+        <p class="auth-success" role="status">Thao tác thành công: <c:out value="${param.msg}" /></p>
     </c:if>
     <c:if test="${not empty param.error}">
-        <p class="fixture-error">Lỗi: <c:out value="${param.error}" /></p>
+        <p class="auth-error" role="alert">Lỗi: <c:out value="${param.error}" /></p>
     </c:if>
     <c:if test="${not empty errorMessage}">
-        <p class="fixture-error">Lỗi: <c:out value="${errorMessage}" /></p>
-    </c:if>
-
-    <p>Chỉ phân công tài khoản đã được cấp quyền trọng tài cho giải. <a href="<c:url value='/manage/staff'><c:param name='season' value='${seasonId}'/></c:url>">Quản lý nhân sự</a></p>
+        <p class="auth-error" role="alert">Lỗi: <c:out value="${errorMessage}" /></p>
+    </c:if><section class="site-surface module-panel"><p>Chỉ phân công tài khoản đã được cấp quyền trọng tài cho giải. <a href="<c:url value='/manage/staff'><c:param name='season' value='${seasonId}'/></c:url>">Quản lý nhân sự</a></p>
 
     <h2>Phân công mới</h2>
-    <form method="post" action="<c:url value='/manage/fixtures/officials'/>">
+    <form class="module-form" method="post" action="<c:url value='/manage/fixtures/officials'/>">
         <input type="hidden" name="csrf" value="<c:out value='${csrf}'/>" />
         <input type="hidden" name="seasonId" value="<c:out value='${seasonId}' />" />
         <p>
@@ -88,7 +57,7 @@
             <p>Chưa có bản ghi phân công trọng tài/cán bộ nào cho mùa giải này.</p>
         </c:when>
         <c:otherwise>
-            <table border="1" cellpadding="6" cellspacing="0">
+            <div class="table-scroll module-table"><table class="data-table">
                 <thead>
                     <tr>
                         <th>ID</th>
@@ -113,9 +82,9 @@
                                 <td><c:out value="${o.officialRole}" /></td>
                                 <td>
                                     <select form="official-${o.matchOfficialId}" name="status">
-                                        <option value="assigned" <c:if test="${o.status eq 'assigned'}">selected</c:if>>assigned</option>
-                                        <option value="confirmed" <c:if test="${o.status eq 'confirmed'}">selected</c:if>>confirmed</option>
-                                        <option value="cancelled" <c:if test="${o.status eq 'cancelled'}">selected</c:if>>cancelled</option>
+                                        <option value="assigned" <c:if test="${o.status eq 'assigned'}">selected</c:if>>Đã phân công</option>
+                                        <option value="confirmed" <c:if test="${o.status eq 'confirmed'}">selected</c:if>>Đã xác nhận</option>
+                                        <option value="cancelled" <c:if test="${o.status eq 'cancelled'}">selected</c:if>>Đã hủy</option>
                                     </select>
                                 </td>
                                 <td>
@@ -126,8 +95,7 @@
                         </tr>
                     </c:forEach>
                 </tbody>
-            </table>
+            </table></div>
         </c:otherwise>
-    </c:choose>
-</body>
-</html>
+    </c:choose></section>
+<%@ include file="../system/module-end.jspf" %>

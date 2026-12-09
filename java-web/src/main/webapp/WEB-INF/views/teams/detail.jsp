@@ -1,5 +1,6 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ include file="../header.jspf" %>
+<div class="module-public">
 <section class="home-hero page-hero">
     <div class="home-field-lines"></div>
     <div class="page-hero-copy">
@@ -16,7 +17,7 @@
     </div>
 </section>
 
-<section class="site-surface pad">
+<section class="site-surface module-panel">
     <h2>Thông tin câu lạc bộ &amp; trang phục</h2>
     <div class="club-card-stats">
         <div>
@@ -34,7 +35,7 @@
     </div>
 </section>
 
-<section class="site-surface pad">
+<section class="site-surface module-panel">
     <h2>Danh sách cầu thủ đủ điều kiện thi đấu (${players.size()})</h2>
     <c:choose>
         <c:when test="${empty players}">
@@ -44,7 +45,7 @@
             </div>
         </c:when>
         <c:otherwise>
-            <div class="table-scroll">
+            <div class="table-scroll module-table">
                 <table>
                     <thead>
                         <tr>
@@ -72,4 +73,5 @@
         <a href="<c:url value='/teams'><c:if test='${not empty selectedSeason}'><c:param name='season' value='${selectedSeason}'/></c:if></c:url>">&larr; Quay lại danh sách đội bóng</a>
     </p>
 </section>
+</div>
 <%@ include file="../footer.jspf" %>

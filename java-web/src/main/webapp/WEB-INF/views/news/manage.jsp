@@ -1,21 +1,10 @@
-
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%@ include file="../header.jspf" %>
-
-<main id="main" class="site-container">
-    <section class="manage-card site-surface">
-        <div class="workspace-heading">
-            <div>
-                <h1>Quản lý tin tức</h1>
-                <p>Thêm, chỉnh sửa, tìm kiếm và quản lý trạng thái tin tức.</p>
-            </div>
-            <a class="site-button site-button-secondary"
-               href="<c:url value='/manage/content'><c:param name='season' value='${selectedSeason}'/></c:url>">
-                Quay lại quản lý
-            </a>
-        </div>
-
-        <c:if test="${not empty param.saved}">
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<c:set var="moduleTitle" value="Quản lý tin tức"/><c:set var="moduleDescription" value="Soạn, biên tập và công bố thông tin theo từng mùa giải."/><c:set var="moduleKicker" value="TRUNG TÂM NỘI DUNG · MOD-07-01"/><c:set var="moduleGroup" value="content"/><c:set var="moduleSeason" value="${selectedSeason}"/>
+<%@ include file="../system/module-start.jspf" %>
+<c:set var="contentTab" value="news"/>
+<%@ include file="content-tabs.jspf" %>
+<c:if test="${not empty param.saved}">
             <p class="auth-success" role="status">Đã lưu thay đổi thành công.</p>
         </c:if>
 
@@ -25,11 +14,11 @@
             </p>
         </c:if>
 
-        <form method="get" action="<c:url value='/manage/content/news'/>" class="content-season"><label>Mùa giải <select name="season" required><c:forEach var="s" items="${availableSeasons}"><option value="${s.id}" <c:if test="${s.id eq selectedSeason}">selected</c:if>><c:out value="${s.label}"/></option></c:forEach></select></label> <button type="submit">Chọn mùa giải</button></form>
+        <form method="get" action="<c:url value='/manage/content/news'/>" class="content-season module-toolbar module-season-toolbar"><label>Mùa giải <select name="season" required><c:forEach var="s" items="${availableSeasons}"><option value="${s.id}" <c:if test="${s.id eq selectedSeason}">selected</c:if>><c:out value="${s.label}"/></option></c:forEach></select></label> <button type="submit">Chọn mùa giải</button></form>
 <c:if test="${empty selectedSeason}"><p>Chưa có mùa giải được phân quyền.</p></c:if>
 <c:if test="${not empty selectedSeason}">
         <!-- FORM THÊM / CHỈNH SỬA -->
-        <section class="manage-section">
+        <section class="site-surface module-panel manage-section">
             <h2>
                 <c:choose>
                     <c:when test="${not empty editNews}">
@@ -41,7 +30,7 @@
                 </c:choose>
             </h2>
 
-            <form class="manage-form" method="post"
+            <form class="manage-form module-content-form" method="post"
                   action="<c:url value='/manage/content/news'/>">
 
                 <input type="hidden" name="csrf"
@@ -130,7 +119,7 @@
         </section>
 
         <!-- TÌM KIẾM -->
-        <section class="manage-section">
+        <section class="site-surface module-panel manage-section">
             <h2>Danh sách tin tức</h2>
 
             <form method="get" action="<c:url value='/manage/content/news'/>"
@@ -156,7 +145,7 @@
 
             <div class="management-list record-grid">
                 <c:forEach items="${newsList}" var="item">
-                    <article class="management-item">
+                    <article class="management-item module-record">
                         <h3><c:out value="${item.title}"/></h3>
 
                         <p class="muted">
@@ -243,7 +232,4 @@
             </c:if>
         </section>
 </c:if>
-    </section>
-</main>
-
-<%@ include file="../footer.jspf" %>
+<%@ include file="../system/module-end.jspf" %>

@@ -1,41 +1,18 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
-<!DOCTYPE html>
-<html lang="vi">
-<head>
-    <meta charset="UTF-8">
-    <title>Sinh nhánh loại trực tiếp - MOD-04-04</title>
-    <link rel="stylesheet" href="<c:url value='/assets/portal/fixtures.css'/>" />
-</head>
-<body>
-    <nav class="fixture-nav"><a href="<c:url value='/manage/fixtures'><c:param name='season' value='${seasonId}'/></c:url>">← Quản trị lịch thi đấu</a> <a href="<c:url value='/manage/fixtures/groups'><c:param name='seasonId' value='${seasonId}'/></c:url>">Bảng đấu</a> <a href="<c:url value='/manage/fixtures/draw'><c:param name='seasonId' value='${seasonId}'/></c:url>">Bốc thăm</a> <a href="<c:url value='/manage/fixtures/roundrobin'><c:param name='seasonId' value='${seasonId}'/></c:url>">Vòng tròn</a> <a href="<c:url value='/manage/fixtures/knockout'><c:param name='seasonId' value='${seasonId}'/></c:url>">Loại trực tiếp</a> <a href="<c:url value='/manage/fixtures/schedule'><c:param name='seasonId' value='${seasonId}'/></c:url>">Xếp lịch</a> <a href="<c:url value='/manage/fixtures/officials'><c:param name='seasonId' value='${seasonId}'/></c:url>">Trọng tài</a></nav>
-    <h1>Sinh nhánh loại trực tiếp (Mùa giải #<c:out value="${seasonId}" />)</h1>
-
-    <p>
-        <a href="<c:url value='/manage/fixtures/groups'><c:param name='seasonId' value='${seasonId}'/></c:url>">
-            MOD-04-01: Quản lý bảng đấu
-        </a>
-        |
-        <a href="<c:url value='/manage/fixtures/draw'><c:param name='seasonId' value='${seasonId}'/></c:url>">
-            MOD-04-02: Hạt giống &amp; Bốc thăm
-        </a>
-        |
-        <a href="<c:url value='/manage/fixtures/roundrobin'><c:param name='seasonId' value='${seasonId}'/></c:url>">
-            MOD-04-03: Sinh lịch vòng tròn
-        </a>
-    </p>
-
-    <c:if test="${not empty param.msg}">
-        <p class="fixture-success">Thao tác thành công: <c:out value="${param.msg}" /></p>
+<c:set var="moduleTitle" value="Sinh nhánh loại trực tiếp"/><c:set var="moduleDescription" value="Chọn hạt giống và xem trước các vòng đấu."/><c:set var="moduleKicker" value="TỔ CHỨC THI ĐẤU · MOD-04-04"/><c:set var="moduleGroup" value="fixtures"/><c:set var="moduleSeason" value="${seasonId}"/>
+<%@ include file="../system/module-start.jspf" %>
+<c:set var="fixtureTab" value="knockout"/>
+<%@ include file="module-tabs.jspf" %>
+<div class="module-stats"><article class="site-surface module-stat"><span>QUY MÔ NHÁNH</span><strong><c:out value="${bracketSize}"/></strong><small>Số đội được chọn</small></article><article class="site-surface module-stat"><span>ĐỘI ĐÃ DUYỆT</span><strong><c:out value="${approvedTeams.size()}"/></strong><small>Có thể chọn</small></article><article class="site-surface module-stat"><span>TRẬN DỰ KIẾN</span><strong><c:out value="${previewMatches.size()}"/></strong><small>Các vòng loại trực tiếp</small></article></div><c:if test="${not empty param.msg}">
+        <p class="auth-success" role="status">Thao tác thành công: <c:out value="${param.msg}" /></p>
     </c:if>
     <c:if test="${not empty param.error}">
-        <p class="fixture-error">Lỗi: <c:out value="${param.error}" /></p>
+        <p class="auth-error" role="alert">Lỗi: <c:out value="${param.error}" /></p>
     </c:if>
     <c:if test="${not empty errorMessage}">
-        <p class="fixture-error">Lỗi: <c:out value="${errorMessage}" /></p>
-    </c:if>
-
-    <form method="get" action="<c:url value='/manage/fixtures/knockout'/>">
+        <p class="auth-error" role="alert">Lỗi: <c:out value="${errorMessage}" /></p>
+    </c:if><section class="site-surface module-panel"><form class="module-form" method="get" action="<c:url value='/manage/fixtures/knockout'/>">
         <input type="hidden" name="seasonId" value="<c:out value='${seasonId}' />" />
         <p>
             <label for="bracketSize">Quy mô nhánh đấu:</label>
@@ -47,7 +24,7 @@
         </p>
 
         <h3>Chọn đúng <c:out value="${bracketSize}" /> đội theo thứ tự hạt giống (cặp 1 vs <c:out value="${bracketSize}" />, 2 vs <c:out value="${bracketSize - 1}" />...):</h3>
-        <c:forEach var="slotIdx" begin="0" end="${bracketSize - 1}">
+        <div class="module-seed-grid"><c:forEach var="slotIdx" begin="0" end="${bracketSize - 1}">
             <c:set var="currentSelectedId" value="${slotIdx lt selectedIds.size() ? selectedIds[slotIdx] : null}" />
             <p>
                 <label>Hạt giống #<c:out value="${slotIdx + 1}" />:</label>
@@ -61,7 +38,7 @@
                     </c:forEach>
                 </select>
             </p>
-        </c:forEach>
+        </c:forEach></div>
 
         <button type="submit">Xem trước nhánh đấu</button>
     </form>
@@ -72,18 +49,18 @@
             <p>Chọn đủ <c:out value="${bracketSize}" /> đội khác nhau (đã approved) rồi bấm <strong>Xem trước nhánh đấu</strong>.</p>
         </c:when>
         <c:otherwise>
-            <form method="post" action="<c:url value='/manage/fixtures/knockout'/>">
+            <form class="module-form" method="post" action="<c:url value='/manage/fixtures/knockout'/>">
         <input type="hidden" name="csrf" value="<c:out value='${csrf}'/>" />
                 <input type="hidden" name="seasonId" value="<c:out value='${seasonId}' />" />
                 <input type="hidden" name="bracketSize" value="<c:out value='${bracketSize}' />" />
                 <c:forEach var="id" items="${selectedIds}">
                     <input type="hidden" name="teamId" value="<c:out value='${id}' />" />
                 </c:forEach>
-                <button type="submit" name="action" value="save_bracket">Lưu nhánh loại trực tiếp xuống DB</button>
+                <button type="submit" name="action" value="save_bracket">Lưu nhánh loại trực tiếp chính thức</button>
             </form>
             <br />
 
-            <table border="1" cellpadding="6" cellspacing="0">
+            <div class="table-scroll module-table"><table class="data-table">
                 <thead>
                     <tr>
                         <th>Vòng</th>
@@ -129,8 +106,7 @@
                         </tr>
                     </c:forEach>
                 </tbody>
-            </table>
+            </table></div>
         </c:otherwise>
-    </c:choose>
-</body>
-</html>
+    </c:choose></section>
+<%@ include file="../system/module-end.jspf" %>
